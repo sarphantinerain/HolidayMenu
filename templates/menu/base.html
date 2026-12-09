@@ -1,0 +1,38 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Что приготовить на праздник{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'menu/site.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="brand" href="{% url 'menu:home' %}">HolidayMenu</a>
+            <div class="nav-links">
+                {% if user.is_authenticated %}
+                    <a href="{% url 'menu:dashboard' %}">Личный кабинет</a>
+                    {% if user.is_staff %}
+                        <a href="{% url 'admin:index' %}">Админка</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'menu:logout' %}">
+                        {% csrf_token %}
+                        <button class="link-button" type="submit">Выйти</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'menu:login' %}">Войти</a>
+                    <a href="{% url 'menu:register' %}">Регистрация</a>
+                {% endif %}
+            </div>
+        </nav>
+    </header>
+    <main>
+        {% for message in messages %}
+            <p class="notice" role="status">{{ message }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

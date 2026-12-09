@@ -1,0 +1,13 @@
+{% extends 'menu/base.html' %}
+
+{% block title %}Регистрация — HolidayMenu{% endblock %}
+
+{% block content %}
+    <h1>Регистрация</h1>
+    <form class="account-form" method="post">
+        {% csrf_token %}
+        {{ form.as_div }}
+        <button class="primary-button" type="submit">Создать аккаунт</button>
+    </form>
+    <p>Уже есть аккаунт? <a href="{% url 'menu:login' %}">Войти</a></p>
+{% endblock %}
