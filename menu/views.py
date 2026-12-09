@@ -1,8 +1,22 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm
-from django.shortcuts import redirect, render
-from django.views.decorators.http import require_http_methods
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
+
+from services.menu_selection import group_menu_options, score_dishes
+from services.preference_statistics import (
+    CHART_INGREDIENT_LIMIT,
+    analyze_preferences,
+    render_preference_chart,
+)
+from services.shopping_list import build_shopping_list
+
+from .forms import EventForm, EventMenuForm, GuestForm, GuestPreferenceForm, RegistrationForm
+from .models import Dish, Guest, GuestPreference, Ingredient
 
 
 @require_http_methods(['GET', 'HEAD', 'POST'])
@@ -10,7 +24,7 @@ def register(request):
     if request.user.is_authenticated:
         return redirect('menu:dashboard')
 
-    form = UserCreationForm(request.POST if request.method == 'POST' else None)
+    form = RegistrationForm(request.POST if request.method == 'POST' else None)
     if request.method == 'POST' and form.is_valid():
         form.save()
         messages.success(request, 'Аккаунт создан. Войдите с вашим именем пользователя и паролем.')
@@ -21,4 +35,188 @@ def register(request):
 
 @login_required
 def dashboard(request):
-    return render(request, 'menu/dashboard.html')
+    return render(request, 'menu/dashboard.html', {'events': request.user.events.all()})
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def create_event(request):
+    form = EventForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        event = form.save(commit=False)
+        event.owner = request.user
+        event.save()
+        return redirect('menu:event-detail', pk=event.pk)
+
+    return render(request, 'menu/event_form.html', {'form': form})
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def event_guests(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    form = GuestForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        guest = form.save(commit=False)
+        guest.event = event
+        guest.save()
+        messages.success(request, 'Гость добавлен. Предпочтения можно указать в списке гостей.')
+        return redirect('menu:event-guests', pk=pk)
+
+    return render(request, 'menu/event_guests.html', {
+        'event': event,
+        'stage': 'guests',
+        'guests': event.guests.all(),
+        'form': form,
+    })
+
+
+@login_required
+@require_safe
+def event_menu(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    return render(request, 'menu/event_menu.html', {
+        'event': event,
+        'menu_categories': group_menu_options(score_dishes(event, event.menu_dishes.all())),
+    })
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def choose_event_dishes(request, pk, category):
+    event = get_object_or_404(request.user.events, pk=pk)
+    try:
+        category = Dish.Category(category)
+    except ValueError as error:
+        raise Http404 from error
+
+    form = EventMenuForm(request.POST if request.method == 'POST' else None, category=category)
+    if form.is_bound and form.is_valid():
+        selected = list(form.cleaned_data['dishes'])
+        with transaction.atomic():
+            event.menu_dishes.through.objects.filter(
+                event=event, dish__category=category
+            ).exclude(dish_id__in=[dish.pk for dish in selected]).delete()
+            event.menu_dishes.add(*selected)
+        destination = request.POST.get('destination')
+        if destination in Dish.Category.values:
+            return redirect('menu:event-menu-choose', pk=pk, category=destination)
+        messages.success(request, 'Меню сохранено.')
+        return redirect('menu:event-menu', pk=pk)
+
+    saved_ids = event.menu_dishes.filter(category=category).values_list('pk', flat=True)
+    checked_ids = form['dishes'].value() if form.is_bound else saved_ids
+    groups = group_menu_options(score_dishes(event, Dish.objects.filter(category=category)))
+    ordered_categories = Dish.Category.values
+    next_position = ordered_categories.index(category) + 1
+    next_category = ordered_categories[next_position] if next_position < len(ordered_categories) else ''
+    return render(request, 'menu/event_menu_choose.html', {
+        'event': event,
+        'category': category,
+        'categories': Dish.Category.choices,
+        'next_category': next_category,
+        'options': groups[0][1] if groups else [],
+        'form': form,
+        'checked_ids': {str(value) for value in (checked_ids or ())},
+    })
+
+
+@login_required
+@require_safe
+def event_shopping(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    dishes = list(event.menu_dishes.all())
+    guest_count = event.guests.count()
+    return render(request, 'menu/event_shopping.html', {
+        'event': event,
+        'stage': 'shopping',
+        'guest_count': guest_count,
+        'dishes': dishes,
+        'shopping_list': build_shopping_list(dishes, guest_count),
+    })
+
+
+@never_cache
+@login_required
+@require_safe
+def event_statistics(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    report = analyze_preferences(event)
+    return render(request, 'menu/event_statistics.html', {
+        'event': event,
+        'stage': 'statistics',
+        'report': report,
+        'guest_count': event.guests.count(),
+        'chart_limit': CHART_INGREDIENT_LIMIT,
+    })
+
+
+@never_cache
+@login_required
+@require_safe
+def event_statistics_chart(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    report = analyze_preferences(event)
+    if not report.ingredients:
+        raise Http404
+    return HttpResponse(render_preference_chart(report.ingredients), content_type='image/png')
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def guest_detail(request, event_pk, pk):
+    guest = get_object_or_404(
+        Guest.objects.select_related('event'), pk=pk, event_id=event_pk, event__owner=request.user
+    )
+    form = GuestPreferenceForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and form.is_valid():
+        guest.preferences.update_or_create(
+            ingredient=form.cleaned_data['ingredient'],
+            defaults={'kind': form.cleaned_data['kind']},
+        )
+        messages.success(request, 'Предпочтение сохранено.')
+        return redirect('menu:guest-detail', event_pk=event_pk, pk=pk)
+
+    return render(request, 'menu/guest_detail.html', {
+        'event': guest.event,
+        'stage': 'guests',
+        'guest': guest,
+        'preferences': guest.preferences.select_related('ingredient'),
+        'has_ingredients': Ingredient.objects.exists(),
+        'form': form,
+    })
+
+
+@login_required
+@require_POST
+def remove_guest_preference(request, event_pk, pk, preference_pk):
+    preference = get_object_or_404(
+        GuestPreference, pk=preference_pk, guest_id=pk,
+        guest__event_id=event_pk, guest__event__owner=request.user,
+    )
+    preference.delete()
+    messages.success(request, 'Предпочтение удалено.')
+    return redirect('menu:guest-detail', event_pk=event_pk, pk=pk)
+
+
+def catalog(request):
+    category = request.GET.get('category', '')
+    dishes = Dish.objects.all()
+    if category in Dish.Category.values:
+        dishes = dishes.filter(category=category)
+    else:
+        category = ''
+
+    return render(request, 'menu/catalog.html', {
+        'categories': Dish.Category.choices,
+        'selected_category': category,
+        'page': Paginator(dishes, 12).get_page(request.GET.get('page')),
+    })
+
+
+def dish_detail(request, pk):
+    dish = get_object_or_404(Dish, pk=pk)
+    return render(request, 'menu/dish_detail.html', {
+        'dish': dish,
+        'ingredients': dish.ingredient_amounts.select_related('ingredient'),
+    })

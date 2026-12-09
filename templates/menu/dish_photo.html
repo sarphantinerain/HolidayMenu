@@ -1,0 +1,7 @@
+{% load static %}
+{% if dish.photo_key %}
+    {% with image_path='menu/dishes/'|add:dish.photo_key|add:'.webp' %}
+        <img class="dish-photo {{ photo_class }}" src="{% static image_path %}"
+             alt="{{ dish.name }}" width="512" height="512" loading="{{ loading|default:'lazy' }}">
+    {% endwith %}
+{% endif %}

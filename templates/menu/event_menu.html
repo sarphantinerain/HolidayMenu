@@ -1,0 +1,32 @@
+{% extends 'menu/event_base.html' %}
+
+{% block event_content %}
+    <section class="surface p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <h2 class="section-title mb-0">Основное меню</h2>
+            <a class="btn btn-holiday" href="{% url 'menu:event-menu-choose' event.pk 'appetizer' %}">
+                {% if menu_categories %}Изменить блюда{% else %}Выбрать блюда{% endif %}
+            </a>
+        </div>
+        {% for label, options in menu_categories %}
+            <h3 class="h5 mt-3">{{ label }}</h3>
+            <ul class="list-group list-group-flush">
+                {% for option in options %}
+                    <li class="list-group-item d-flex gap-3 align-items-center">
+                        {% include 'menu/dish_photo.html' with dish=option.dish photo_class='menu-summary-photo' only %}
+                        <div>
+                            <a href="{% url 'menu:dish-detail' option.dish.pk %}">{{ option.dish.name }}</a>
+                            {% if option.excluded_ingredients %}
+                                <span class="d-block small preference-warning">
+                                    Гости просят исключить {{ option.excluded_ingredients|join:", " }}.
+                                </span>
+                            {% endif %}
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% empty %}
+            <p class="text-body-secondary mb-0">Выберите блюда, которые хотите подать на праздник.</p>
+        {% endfor %}
+    </section>
+{% endblock %}

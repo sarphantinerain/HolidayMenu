@@ -1,0 +1,24 @@
+{% extends 'menu/base.html' %}
+
+{% block title %}{{ event.name }} — HolidayMenu{% endblock %}
+
+{% block content %}
+    <p><a class="back-link" href="{% url 'menu:dashboard' %}">Мои мероприятия</a></p>
+    <h1 class="page-title">{{ event.name }}</h1>
+    <p class="text-body-secondary">
+        <time datetime="{{ event.date|date:'Y-m-d' }}">{{ event.date|date:'j E Y' }}</time>
+    </p>
+    <nav class="event-tabs nav nav-pills gap-1 mb-4" aria-label="Этапы мероприятия">
+        <a class="nav-link" href="{% url 'menu:event-menu' event.pk %}"
+           {% if not stage %}aria-current="page"{% endif %}>Меню</a>
+        <a class="nav-link" href="{% url 'menu:event-guests' event.pk %}"
+           {% if stage == 'guests' %}aria-current="page"{% endif %}>Гости</a>
+        <a class="nav-link" href="{% url 'menu:event-shopping' event.pk %}"
+           {% if stage == 'shopping' %}aria-current="page"{% endif %}>Список продуктов</a>
+        <a class="nav-link" href="{% url 'menu:event-statistics' event.pk %}"
+           {% if stage == 'statistics' %}aria-current="page"{% endif %}>Статистика</a>
+    </nav>
+    <div class="event-stage">
+        {% block event_content %}{% endblock %}
+    </div>
+{% endblock %}

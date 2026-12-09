@@ -1,0 +1,44 @@
+{% extends 'menu/base.html' %}
+
+{% block title %}{{ dish.name }} — HolidayMenu{% endblock %}
+
+{% block content %}
+    <p><a class="back-link" href="{% url 'menu:catalog' %}">Каталог блюд</a></p>
+    <p class="recipe-category mb-2">{{ dish.get_category_display }}</p>
+    <h1 class="page-title">{{ dish.name }}</h1>
+    {% if dish.description %}
+        {{ dish.description|linebreaks }}
+    {% endif %}
+    <p class="text-body-secondary mb-4">Количество порций: <strong>{{ dish.servings }}</strong></p>
+
+    {% include 'menu/dish_photo.html' with dish=dish photo_class='recipe-detail-photo rounded-4 mb-4' loading='eager' only %}
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <section class="surface h-100 p-4">
+                <h2 class="section-title">Ингредиенты</h2>
+                {% if ingredients %}
+                    <ul class="list-group list-group-flush">
+                        {% for item in ingredients %}
+                            <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                                <span>{{ item.ingredient.name }}</span>
+                                <span class="text-nowrap">{{ item.quantity|floatformat:"-3" }} {{ item.ingredient.get_unit_display }}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-body-secondary mb-0">Список ингредиентов пока пуст.</p>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-lg-7">
+            <section class="surface h-100 p-4">
+                <h2 class="section-title">Приготовление</h2>
+                {{ dish.instructions|linebreaks }}
+                {% if dish.source_url %}
+                    <p class="mb-0"><a href="{{ dish.source_url }}">Источник рецепта</a></p>
+                {% endif %}
+            </section>
+        </div>
+    </div>
+{% endblock %}

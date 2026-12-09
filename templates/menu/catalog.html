@@ -1,0 +1,58 @@
+{% extends 'menu/base.html' %}
+
+{% block title %}Каталог блюд — HolidayMenu{% endblock %}
+
+{% block content %}
+    <h1 class="page-title mb-4">Каталог блюд</h1>
+    <form class="row g-2 align-items-end mb-4" method="get" action="{% url 'menu:catalog' %}">
+        <div class="col-12 col-sm-auto">
+            <label class="form-label" for="category">Категория</label>
+            <select class="form-select" id="category" name="category">
+                <option value="">Все категории</option>
+                {% for value, label in categories %}
+                    <option value="{{ value }}"{% if value == selected_category %} selected{% endif %}>
+                        {{ label }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-holiday" type="submit">Показать</button>
+        </div>
+    </form>
+
+    {% if page.object_list %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+            {% for dish in page %}
+                <div class="col">
+                    <article class="card recipe-card overflow-hidden h-100">
+                        {% include 'menu/dish_photo.html' with dish=dish only %}
+                        <div class="card-body">
+                            <p class="recipe-category mb-2">{{ dish.get_category_display }}</p>
+                            <h2 class="h4 mb-2"><a class="stretched-link" href="{% url 'menu:dish-detail' dish.pk %}">{{ dish.name }}</a></h2>
+                            {% if dish.description %}
+                                <p class="text-body-secondary mb-0">{{ dish.description|truncatechars:160 }}</p>
+                            {% endif %}
+                        </div>
+                    </article>
+                </div>
+            {% endfor %}
+        </div>
+    {% elif selected_category %}
+        <p class="surface p-4">В этой категории пока нет блюд.</p>
+    {% else %}
+        <p class="surface p-4">В каталоге пока нет блюд.</p>
+    {% endif %}
+
+    {% if page.has_other_pages %}
+        <nav class="d-flex flex-wrap gap-3 align-items-center mt-4" aria-label="Страницы каталога">
+            {% if page.has_previous %}
+                <a href="{% querystring category=selected_category page=page.previous_page_number %}" class="btn btn-sm btn-outline-holiday">Назад</a>
+            {% endif %}
+            <span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>
+            {% if page.has_next %}
+                <a href="{% querystring category=selected_category page=page.next_page_number %}" class="btn btn-sm btn-outline-holiday">Далее</a>
+            {% endif %}
+        </nav>
+    {% endif %}
+{% endblock %}

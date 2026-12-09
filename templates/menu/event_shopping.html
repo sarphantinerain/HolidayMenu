@@ -1,0 +1,25 @@
+{% extends 'menu/event_base.html' %}
+
+{% block event_content %}
+    <section class="surface p-4">
+        <h2 class="section-title">Список продуктов</h2>
+        {% if shopping_list %}
+            <p>Порций каждого блюда: <strong>{{ guest_count }}</strong>.</p>
+            <ul class="list-group list-group-flush">
+                {% for item in shopping_list %}
+                    <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                        <span>{{ item.ingredient.name }}</span>
+                        <span class="text-nowrap">{{ item.quantity|floatformat:"-3" }} {{ item.ingredient.get_unit_display }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+            <p class="small text-body-secondary mt-3 mb-0">Штучные продукты округляются вверх после суммирования.</p>
+        {% elif not dishes %}
+            <p class="mb-0"><a href="{% url 'menu:event-menu' event.pk %}">Сохраните блюда в меню</a>, чтобы рассчитать список.</p>
+        {% elif not guest_count %}
+            <p class="mb-0"><a href="{% url 'menu:event-guests' event.pk %}">Добавьте гостей</a>, чтобы рассчитать количество продуктов.</p>
+        {% else %}
+            <p class="text-body-secondary mb-0">У выбранных блюд пока нет состава.</p>
+        {% endif %}
+    </section>
+{% endblock %}

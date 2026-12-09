@@ -1,0 +1,22 @@
+name: holidaymenu
+
+services:
+  web:
+    build: .
+    ports:
+      - "127.0.0.1:${HOLIDAYMENU_PORT:-8001}:8000"
+    volumes:
+      - sqlite_data:/app/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
+
+volumes:
+  sqlite_data:

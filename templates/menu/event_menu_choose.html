@@ -1,0 +1,60 @@
+{% extends 'menu/event_base.html' %}
+
+{% block event_content %}
+    <p><a class="back-link" href="{% url 'menu:event-menu' event.pk %}">К основному меню</a></p>
+    <h2 class="section-title">Выберите блюда</h2>
+    <form method="post">
+        {% csrf_token %}
+        <nav class="nav nav-pills event-tabs gap-1 mb-3" aria-label="Категории блюд">
+            {% for value, label in categories %}
+                {% if value == category %}
+                    <span class="nav-link" aria-current="page">{{ label }}</span>
+                {% else %}
+                    <button type="submit" name="destination" value="{{ value }}" class="nav-link">{{ label }}</button>
+                {% endif %}
+            {% endfor %}
+        </nav>
+        <p class="small text-body-secondary">Выбор сохраняется при переходе между категориями.</p>
+        {% if form.dishes.errors %}
+            <div class="alert alert-danger" role="alert">{{ form.dishes.errors }}</div>
+        {% endif %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+            {% for option in options %}
+                <div class="col">
+                    <article class="card recipe-card menu-choice h-100 overflow-hidden">
+                        {% include 'menu/dish_photo.html' with dish=option.dish only %}
+                        <div class="card-body">
+                            {% with dish_id=option.dish.pk|stringformat:"s" %}
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="dishes"
+                                           value="{{ dish_id }}" id="dish-{{ dish_id }}"{% if dish_id in checked_ids %} checked{% endif %}>
+                                    <label class="form-check-label fw-bold" for="dish-{{ dish_id }}">{{ option.dish.name }}</label>
+                                </div>
+                            {% endwith %}
+                            {% if option.excluded_ingredients %}
+                                <p class="small preference-warning mt-2 mb-0">Гости просят исключить {{ option.excluded_ingredients|join:", " }}.</p>
+                            {% elif not option.has_ingredients %}
+                                <p class="small text-body-secondary mt-2 mb-0">Состав пока не указан.</p>
+                            {% elif forloop.first %}
+                                <p class="small mt-2 mb-0"><span class="badge preference-likes">Предлагаем</span></p>
+                            {% endif %}
+                            {% if option.dish.description %}
+                                <p class="small text-body-secondary mt-2 mb-0">{{ option.dish.description }}</p>
+                            {% endif %}
+                        </div>
+                    </article>
+                </div>
+            {% empty %}
+                <p class="w-100 text-body-secondary">В этой категории пока нет блюд.</p>
+            {% endfor %}
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-4">
+            {% if next_category %}
+                <button class="btn btn-holiday" type="submit" name="destination" value="{{ next_category }}">Сохранить и дальше</button>
+                <button class="btn btn-outline-holiday" type="submit">Сохранить меню</button>
+            {% else %}
+                <button class="btn btn-holiday" type="submit">Сохранить меню</button>
+            {% endif %}
+        </div>
+    </form>
+{% endblock %}

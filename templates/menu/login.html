@@ -3,14 +3,16 @@
 {% block title %}Вход — HolidayMenu{% endblock %}
 
 {% block content %}
-    <h1>Вход</h1>
-    <form class="account-form" method="post">
-        {% csrf_token %}
-        {{ form.as_div }}
-        {% if next %}
-            <input type="hidden" name="next" value="{{ next }}">
-        {% endif %}
-        <button class="primary-button" type="submit">Войти</button>
-    </form>
-    <p>Впервые здесь? <a href="{% url 'menu:register' %}">Зарегистрироваться</a></p>
+    <section class="surface form-panel mx-auto p-4 p-md-5">
+        <h1 class="page-title mb-4">Вход</h1>
+        <form class="site-form d-grid gap-3" method="post">
+            {% csrf_token %}
+            {{ form.as_div }}
+            {% if next %}
+                <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
+            <button class="btn btn-holiday" type="submit">Войти</button>
+        </form>
+        <p class="mt-4 mb-0">Впервые здесь? <a href="{% url 'menu:register' %}">Зарегистрироваться</a></p>
+    </section>
 {% endblock %}

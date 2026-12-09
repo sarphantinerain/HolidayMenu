@@ -1,0 +1,44 @@
+{% extends 'menu/event_base.html' %}
+
+{% block title %}Статистика предпочтений — {{ event.name }}{% endblock %}
+
+{% block event_content %}
+    <h2 class="section-title">Статистика предпочтений</h2>
+    <p class="text-body-secondary mb-4">Заполнили предпочтения <strong>{{ report.guests_with_preferences }} из {{ guest_count }}</strong> гостей.</p>
+
+    {% if report.ingredients %}
+        <figure class="surface p-2 p-sm-4 mb-3">
+            <img class="img-fluid d-block mx-auto" src="{% url 'menu:event-statistics-chart' event.pk %}"
+                 alt="Диаграмма распределения предпочтений по ингредиентам. Точные значения приведены в таблице ниже.">
+            {% if report.ingredients|length > chart_limit %}
+                <figcaption class="small text-body-secondary mt-2">На диаграмме {{ chart_limit }} ингредиентов, которые отметило больше всего гостей.</figcaption>
+            {% endif %}
+        </figure>
+
+        <div class="surface table-responsive px-2 px-sm-4 pb-2">
+            <table class="table table-sm align-middle mb-0 preference-table">
+                <caption class="caption-top">Предпочтения по ингредиентам</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Ингредиент</th>
+                        <th scope="col">Любят</th>
+                        <th scope="col">Не любят</th>
+                        <th scope="col">Исключают</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ingredient in report.ingredients %}
+                        <tr>
+                            <th scope="row">{{ ingredient.ingredient }}</th>
+                            <td>{{ ingredient.likes }}</td>
+                            <td>{{ ingredient.dislikes }}</td>
+                            <td>{{ ingredient.excludes }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="surface p-4">Предпочтения появятся здесь после заполнения карточек гостей.</p>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends 'menu/event_base.html' %}
+
+{% block event_content %}
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <section class="surface h-100 p-4">
+                <h2 class="section-title">Гости</h2>
+                {% if guests %}
+                    <ul class="list-group list-group-flush">
+                        {% for guest in guests %}
+                            <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <span>{{ guest.name }}</span>
+                                <a href="{% url 'menu:guest-detail' event.pk guest.pk %}"
+                                   aria-label="Предпочтения гостя {{ guest.name }}">Предпочтения</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-body-secondary mb-0">Гостей пока нет.</p>
+                {% endif %}
+            </section>
+        </div>
+        <div class="col-lg-5">
+            <section class="surface h-100 p-4">
+                <h2 class="section-title">Добавить гостя</h2>
+                <p class="text-body-secondary">Предпочтения можно указать позже.</p>
+                <form class="site-form d-grid gap-3" method="post">
+                    {% csrf_token %}
+                    {{ form.as_div }}
+                    <button class="btn btn-holiday" type="submit">Добавить гостя</button>
+                </form>
+            </section>
+        </div>
+    </div>
+{% endblock %}

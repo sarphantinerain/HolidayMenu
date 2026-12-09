@@ -1,121 +1,333 @@
-body {
-    margin: 0;
-    background: #f7f5ef;
-    color: #24281e;
-    font: 1rem/1.6 system-ui, sans-serif;
-}
-
-a {
-    color: #295844;
+:root {
+    --bs-body-bg: #f8f3eb;
+    --bs-body-color: #302622;
+    --bs-secondary-color: #685a53;
+    --bs-border-color: #e6d9cd;
+    --bs-link-color-rgb: 126, 46, 54;
+    --bs-link-hover-color-rgb: 91, 28, 37;
+    --holiday-accent: #892f3b;
+    --holiday-accent-dark: #702330;
+    --holiday-surface: #fffdf9;
+    --holiday-serif: Georgia, "Times New Roman", serif;
 }
 
 .site-header {
-    border-bottom: 1px solid #d5dacd;
+    background: var(--holiday-surface);
+    border-bottom: 1px solid var(--bs-border-color);
 }
 
-main,
-.site-nav {
-    max-width: 46rem;
-    margin: 0 auto;
-}
-
-.site-nav,
-.nav-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem 1.25rem;
-}
-
-.site-nav {
-    justify-content: space-between;
-    padding: 1rem 1.5rem;
-}
-
-.brand {
-    font-weight: 700;
+.site-brand {
+    color: var(--holiday-accent);
+    font: 700 1.65rem/1.1 var(--holiday-serif);
     text-decoration: none;
 }
 
-.link-button {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: #295844;
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
+.skip-link {
+    position: absolute;
+    z-index: 1;
+    padding: 0.5rem 1rem;
+    background: var(--holiday-surface);
 }
 
-main {
-    padding: 4rem 1.5rem;
+.btn {
+    font-weight: 600;
+    min-width: 0;
 }
 
-h1 {
-    margin: 0 0 0.75rem;
-    font-size: clamp(2rem, 5vw, 3.25rem);
-    line-height: 1.1;
+.btn-holiday {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--holiday-accent);
+    --bs-btn-border-color: var(--holiday-accent);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: var(--holiday-accent-dark);
+    --bs-btn-hover-border-color: var(--holiday-accent-dark);
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: var(--holiday-accent-dark);
+    --bs-btn-active-border-color: var(--holiday-accent-dark);
+    --bs-btn-focus-shadow-rgb: 137, 47, 59;
 }
 
-.account-form {
-    display: grid;
-    max-width: 28rem;
-    gap: 1rem;
-    margin-top: 1.5rem;
+.btn-outline-holiday {
+    --bs-btn-color: var(--holiday-accent-dark);
+    --bs-btn-border-color: #ac8380;
+    --bs-btn-hover-color: var(--holiday-accent-dark);
+    --bs-btn-hover-bg: #f4e3df;
+    --bs-btn-hover-border-color: var(--holiday-accent-dark);
+    --bs-btn-active-color: var(--holiday-accent-dark);
+    --bs-btn-active-bg: #f4e3df;
+    --bs-btn-active-border-color: var(--holiday-accent-dark);
+    --bs-btn-focus-shadow-rgb: 137, 47, 59;
 }
 
-.account-form label {
+.btn-nav {
+    --bs-btn-color: var(--bs-body-color);
+    --bs-btn-hover-color: var(--holiday-accent-dark);
+    --bs-btn-hover-bg: #f4e3df;
+    --bs-btn-focus-shadow-rgb: 137, 47, 59;
+}
+
+.btn-nav[aria-current="page"] {
+    color: var(--holiday-accent-dark);
+    background: #f4e3df;
+}
+
+.home-hero {
+    background: #f3e7d8;
+    border: 1px solid var(--bs-border-color);
+}
+
+.hero-title,
+.page-title,
+.section-title,
+.recipe-card h2 {
+    font-family: var(--holiday-serif);
+    overflow-wrap: anywhere;
+}
+
+.hero-title {
+    max-width: 16ch;
+    font-size: clamp(2.25rem, 4.4vw, 3.85rem);
+    font-weight: 600;
+    line-height: 1.03;
+    letter-spacing: -0.035em;
+}
+
+.hero-copy {
+    max-width: 33ch;
+    color: #56483f;
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+    line-height: 1.55;
+}
+
+.home-hero .btn {
+    padding: 0.6rem 0.85rem;
+}
+
+.hero-media {
+    position: relative;
+    min-height: clamp(14rem, 65vw, 24rem);
+}
+
+.hero-media img {
+    position: absolute;
+    inset: 0;
+    object-position: 48% center;
+}
+
+@media (min-width: 992px) {
+    .hero-media {
+        min-height: 30rem;
+    }
+}
+
+.page-title {
+    font-size: clamp(2.15rem, 4.4vw, 3.7rem);
+    line-height: 1.08;
+}
+
+.section-title {
+    margin-bottom: 1rem;
+    font-size: clamp(1.4rem, 2.4vw, 1.9rem);
+}
+
+.surface,
+.recipe-card {
+    background: var(--holiday-surface);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.85rem;
+}
+
+.form-panel {
+    max-width: 34rem;
+}
+
+.site-form .btn {
+    justify-self: start;
+}
+
+.site-form label {
     display: block;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.35rem;
     font-weight: 600;
 }
 
-.account-form input:not([type="hidden"]) {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid #778272;
-    border-radius: 0.35rem;
-    background: #fff;
-    color: inherit;
-    font: inherit;
+.form-control,
+.form-select {
+    background-color: #fff;
+    border-color: #a7958b;
 }
 
-.helptext,
-.errorlist {
-    font-size: 0.9rem;
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--holiday-accent);
+    box-shadow: 0 0 0 0.2rem rgba(137, 47, 59, 0.18);
 }
 
-.helptext {
+.site-form [aria-invalid="true"] {
+    border-color: #a92c36;
+}
+
+.site-form .helptext,
+.site-form .errorlist {
+    font-size: 0.875rem;
+}
+
+.site-form .helptext {
     margin-top: 0.35rem;
+    color: var(--bs-secondary-color);
 }
 
-.helptext ul,
-.errorlist {
+.site-form .helptext ul,
+.site-form .errorlist {
     margin: 0.25rem 0;
     padding-left: 1.25rem;
 }
 
-.errorlist {
-    color: #9d2922;
+.site-form .errorlist {
+    color: #99252f;
 }
 
-.primary-button,
-.notice {
-    padding: 0.65rem 1rem;
-    border-radius: 0.35rem;
+.back-link::before {
+    content: "‹";
+    display: inline-block;
+    margin-right: 0.35em;
+    text-decoration: none;
 }
 
-.primary-button {
-    justify-self: start;
-    border: 0;
-    background: #295844;
-    color: #fff;
-    font: inherit;
-    font-weight: 600;
+.recipe-card {
+    --bs-card-spacer-x: 1.25rem;
+    --bs-card-spacer-y: 1.25rem;
+}
+
+.recipe-card h2 a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.recipe-card:hover h2 a,
+.recipe-card:focus-within h2 a {
+    color: var(--holiday-accent-dark);
+    text-decoration: underline;
+}
+
+.dish-photo {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background-color: #e6d9cd;
+}
+
+.recipe-detail-photo {
+    max-width: 32rem;
+}
+
+.menu-summary-photo {
+    width: 3.75rem;
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 0.4rem;
+}
+
+.menu-choice:has(.form-check-input:checked) {
+    border-color: var(--holiday-accent);
+    box-shadow: inset 0 0 0 1px var(--holiday-accent);
+}
+
+.menu-choice .form-check-input:checked {
+    background-color: var(--holiday-accent);
+    border-color: var(--holiday-accent);
+}
+
+.menu-choice .form-check-label {
     cursor: pointer;
 }
 
-.notice {
-    background: #e2eddf;
+.event-tabs .nav-link {
+    color: var(--holiday-accent-dark);
+    font-weight: 600;
+}
+
+.event-tabs .nav-link:hover {
+    background-color: #f4e3df;
+}
+
+.event-tabs .nav-link[aria-current="page"] {
+    background-color: var(--holiday-accent);
+    color: #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .event-stage {
+        animation: event-stage-enter 200ms ease-out both;
+    }
+
+    @keyframes event-stage-enter {
+        from {
+            opacity: 0;
+            transform: translateY(0.35rem);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+.preference-warning {
+    color: #842637;
+}
+
+.recipe-category {
+    color: var(--holiday-accent-dark);
+    font-size: 0.825rem;
+    font-weight: 650;
+}
+
+.list-group {
+    --bs-list-group-bg: transparent;
+    --bs-list-group-item-padding-x: 0;
+}
+
+.list-group-item {
+    overflow-wrap: anywhere;
+}
+
+.preference-likes {
+    background: #e2eee6;
+    color: #274c36;
+}
+
+.preference-dislikes {
+    background: #f8e9d4;
+    color: #744516;
+}
+
+.preference-excludes {
+    background: #f4dce1;
+    color: #722737;
+}
+
+.preference-table {
+    --bs-table-bg: transparent;
+    font-size: clamp(0.8rem, 2vw, 1rem);
+}
+
+.preference-table caption {
+    color: var(--bs-body-color);
+    font-weight: 700;
+}
+
+.preference-table thead {
+    --bs-table-bg: #f3e7d8;
+}
+
+.preference-table :is(th, td) {
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+}
+
+.preference-table :not(caption) > tr > :not(:first-child) {
+    text-align: center;
 }

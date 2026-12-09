@@ -3,6 +3,25 @@
 {% block title %}Личный кабинет — HolidayMenu{% endblock %}
 
 {% block content %}
-    <h1>Личный кабинет</h1>
-    <p>Вы вошли как <strong>{{ user.get_username }}</strong>.</p>
+    <h1 class="page-title">Личный кабинет</h1>
+    <p class="text-body-secondary mb-4">Вы вошли как <strong>{{ user.get_username }}</strong>.</p>
+
+    <section class="surface p-4 p-md-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <h2 class="section-title mb-0">Мои мероприятия</h2>
+            <a class="btn btn-holiday" href="{% url 'menu:event-create' %}">Создать мероприятие</a>
+        </div>
+        {% if events %}
+            <ul class="list-group list-group-flush">
+                {% for event in events %}
+                    <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">
+                        <a href="{% url 'menu:event-detail' event.pk %}">{{ event.name }}</a>
+                        <time class="text-body-secondary" datetime="{{ event.date|date:'Y-m-d' }}">{{ event.date|date:'j E Y' }}</time>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="text-body-secondary mb-0">У вас пока нет мероприятий.</p>
+        {% endif %}
+    </section>
 {% endblock %}

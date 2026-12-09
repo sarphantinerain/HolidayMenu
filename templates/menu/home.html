@@ -1,6 +1,25 @@
 {% extends 'menu/base.html' %}
+{% load static %}
 
 {% block content %}
-    <h1>Что приготовить на праздник</h1>
-    <p>Планирование праздничного меню с учётом предпочтений гостей.</p>
+    <section class="home-hero overflow-hidden rounded-4">
+        <div class="row g-0">
+            <div class="col-lg-6 d-flex flex-column justify-content-center p-4 p-md-5">
+                <h1 class="hero-title mb-4">Что приготовить на праздник</h1>
+                <p class="hero-copy mb-4">Подберите меню с учётом вкусов гостей и рассчитайте количество продуктов для праздничного стола.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% if user.is_authenticated %}
+                        <a class="btn btn-holiday" href="{% url 'menu:event-create' %}">Создать мероприятие</a>
+                    {% else %}
+                        <a class="btn btn-holiday" href="{% url 'menu:register' %}">Начать планирование</a>
+                    {% endif %}
+                    <a class="btn btn-outline-holiday" href="{% url 'menu:catalog' %}">Смотреть блюда</a>
+                </div>
+            </div>
+            <div class="col-lg-6 hero-media">
+                <img src="{% static 'menu/holiday-table.webp' %}" alt="Праздничный стол с запечённой курицей и салатом"
+                     class="w-100 h-100 object-fit-cover" width="1448" height="1086" fetchpriority="high">
+            </div>
+        </div>
+    </section>
 {% endblock %}

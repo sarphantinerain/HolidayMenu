@@ -1,0 +1,53 @@
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+
+from .models import Dish, Event, Guest, GuestPreference, Ingredient
+
+
+class BootstrapFields:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            widget = field.widget
+            if not widget.is_hidden:
+                widget.attrs['class'] = (
+                    'form-select' if isinstance(widget, forms.Select) else 'form-control'
+                )
+
+
+class SignInForm(BootstrapFields, AuthenticationForm):
+    pass
+
+
+class RegistrationForm(BootstrapFields, UserCreationForm):
+    pass
+
+
+class EventForm(BootstrapFields, forms.ModelForm):
+    class Meta:
+        model = Event
+        fields = ['name', 'date']
+        widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+
+
+class GuestForm(BootstrapFields, forms.ModelForm):
+    class Meta:
+        model = Guest
+        fields = ['name']
+
+
+class EventMenuForm(forms.Form):
+    dishes = forms.ModelMultipleChoiceField(
+        label='Блюда', queryset=Dish.objects.none(), required=False
+    )
+
+    def __init__(self, *args, category, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['dishes'].queryset = Dish.objects.filter(category=category)
+
+
+class GuestPreferenceForm(BootstrapFields, forms.Form):
+    ingredient = forms.ModelChoiceField(label='Ингредиент', queryset=Ingredient.objects.all())
+    kind = forms.ChoiceField(
+        label='Предпочтение', choices=[('', 'Выберите предпочтение'), *GuestPreference.Kind.choices]
+    )

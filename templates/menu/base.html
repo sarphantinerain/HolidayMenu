@@ -5,32 +5,38 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Что приготовить на праздник{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'menu/site.css' %}">
+    <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'menu/site.css' %}?v=2">
 </head>
 <body>
+    <a class="visually-hidden-focusable skip-link" href="#content">Перейти к содержанию</a>
     <header class="site-header">
-        <nav class="site-nav" aria-label="Основная навигация">
-            <a class="brand" href="{% url 'menu:home' %}">HolidayMenu</a>
-            <div class="nav-links">
+        <nav class="container d-flex flex-wrap justify-content-between align-items-center gap-2 py-3"
+             aria-label="Основная навигация">
+            <a class="site-brand" href="{% url 'menu:home' %}">HolidayMenu</a>
+            <div class="d-flex flex-wrap gap-1 align-items-center">
+                <a class="btn btn-sm btn-nav" href="{% url 'menu:catalog' %}"
+                   {% if request.resolver_match.url_name == 'catalog' %}aria-current="page"{% endif %}>Каталог блюд</a>
                 {% if user.is_authenticated %}
-                    <a href="{% url 'menu:dashboard' %}">Личный кабинет</a>
+                    <a class="btn btn-sm btn-nav" href="{% url 'menu:dashboard' %}"
+                       {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>Личный кабинет</a>
                     {% if user.is_staff %}
-                        <a href="{% url 'admin:index' %}">Админка</a>
+                        <a class="btn btn-sm btn-nav" href="{% url 'admin:index' %}">Админка</a>
                     {% endif %}
                     <form method="post" action="{% url 'menu:logout' %}">
                         {% csrf_token %}
-                        <button class="link-button" type="submit">Выйти</button>
+                        <button class="btn btn-sm btn-outline-holiday" type="submit">Выйти</button>
                     </form>
                 {% else %}
-                    <a href="{% url 'menu:login' %}">Войти</a>
-                    <a href="{% url 'menu:register' %}">Регистрация</a>
+                    <a class="btn btn-sm btn-nav" href="{% url 'menu:login' %}">Войти</a>
+                    <a class="btn btn-sm btn-outline-holiday" href="{% url 'menu:register' %}">Регистрация</a>
                 {% endif %}
             </div>
         </nav>
     </header>
-    <main>
+    <main id="content" class="container py-4 py-lg-5" tabindex="-1">
         {% for message in messages %}
-            <p class="notice" role="status">{{ message }}</p>
+            <p class="alert alert-success" role="status">{{ message }}</p>
         {% endfor %}
         {% block content %}{% endblock %}
     </main>
