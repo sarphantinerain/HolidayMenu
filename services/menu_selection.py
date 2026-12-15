@@ -1,7 +1,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Count, Prefetch, Q, QuerySet
 
 from menu.models import Dish, Event, GuestPreference, Ingredient
 
@@ -9,6 +9,7 @@ from menu.models import Dish, Event, GuestPreference, Ingredient
 @dataclass(frozen=True)
 class DishOption:
     dish: Dish
+    votes: int
     likes: int
     dislikes: int
     excluded_ingredients: tuple[str, ...]
@@ -19,12 +20,14 @@ class DishOption:
         return self.has_ingredients and not self.excluded_ingredients
 
     @property
-    def rank(self) -> tuple[int, int]:
-        return self.likes - self.dislikes, -self.dislikes
+    def rank(self) -> tuple[int, int, int]:
+        return self.votes, self.likes - self.dislikes, -self.dislikes
 
 
 def score_dishes(event: Event, dishes: QuerySet[Dish]) -> list[DishOption]:
-    dishes = dishes.prefetch_related(
+    dishes = dishes.annotate(
+        votes=Count('fans', filter=Q(fans__event=event), distinct=True)
+    ).order_by('name', 'pk').prefetch_related(
         Prefetch('ingredients', queryset=Ingredient.objects.only('pk', 'name'))
     )
     if not dishes:
@@ -55,6 +58,7 @@ def score_dishes(event: Event, dishes: QuerySet[Dish]) -> list[DishOption]:
 
         options.append(DishOption(
             dish,
+            dish.votes,
             len(guests_who_like),
             len(guests_who_dislike),
             tuple(item.name for item in ingredients if item.pk in excluded_ingredients),

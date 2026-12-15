@@ -9,7 +9,10 @@
                     <ul class="list-group list-group-flush">
                         {% for guest in guests %}
                             <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <span>{{ guest.name }}</span>
+                                <div>
+                                    <strong>{{ guest.name }}</strong>
+                                    <div class="small text-body-secondary">{{ guest.favorite_dishes.all|join:", " }}</div>
+                                </div>
                                 <a href="{% url 'menu:guest-detail' event.pk guest.pk %}"
                                    aria-label="Предпочтения гостя {{ guest.name }}">Предпочтения</a>
                             </li>
@@ -21,9 +24,18 @@
             </section>
         </div>
         <div class="col-lg-5">
-            <section class="surface h-100 p-4">
+            <section class="surface p-4 mb-3">
+                <h2 class="section-title">Сколько человек придёт?</h2>
+                <form class="site-form d-grid gap-3" method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="count">
+                    {{ count_form.as_div }}
+                    <button class="btn btn-outline-holiday">Обновить количество</button>
+                </form>
+            </section>
+            <section class="surface p-4">
                 <h2 class="section-title">Добавить гостя</h2>
-                <p class="text-body-secondary">Предпочтения можно указать позже.</p>
+                <p class="text-body-secondary">Укажите имена тех, чьи вкусы хотите учесть. Если имён станет больше, число порций увеличится.</p>
                 <form class="site-form d-grid gap-3" method="post">
                     {% csrf_token %}
                     {{ form.as_div }}

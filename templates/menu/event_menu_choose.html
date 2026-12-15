@@ -31,6 +31,7 @@
                                     <label class="form-check-label fw-bold" for="dish-{{ dish_id }}">{{ option.dish.name }}</label>
                                 </div>
                             {% endwith %}
+                            {% if option.votes %}<p class="small mt-2 mb-0">Голосов за блюдо — {{ option.votes }}</p>{% endif %}
                             {% if option.excluded_ingredients %}
                                 <p class="small preference-warning mt-2 mb-0">Гости просят исключить {{ option.excluded_ingredients|join:", " }}.</p>
                             {% elif not option.has_ingredients %}

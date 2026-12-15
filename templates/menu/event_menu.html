@@ -3,11 +3,22 @@
 {% block event_content %}
     <section class="surface p-4">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-            <h2 class="section-title mb-0">Основное меню</h2>
-            <a class="btn btn-holiday" href="{% url 'menu:event-menu-choose' event.pk 'appetizer' %}">
+            <h2 class="section-title mb-0">{% if preview %}Предложенное меню{% else %}Основное меню{% endif %}</h2>
+            {% if preview %}
+                <a href="{% url 'menu:event-menu' event.pk %}">Вернуться без изменений</a>
+            {% else %}
+            <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-holiday" href="{% url 'menu:event-menu-choose' event.pk 'appetizer' %}">
                 {% if menu_categories %}Изменить блюда{% else %}Выбрать блюда{% endif %}
             </a>
+            <a class="btn btn-holiday" href="{% url 'menu:auto-menu' event.pk %}">Составить меню автоматически</a>
+            </div>
+            {% endif %}
         </div>
+        {% if preview %}
+            <p>По одному блюду из каждой категории. Сначала учитываем голоса за любимые блюда, затем вкусы по ингредиентам. При равных оценках используем порядок каталога.</p>
+            {% if skipped %}<p class="preference-warning">Нет подходящих рецептов с известным составом для категорий «{{ skipped|join:"», «" }}».</p>{% endif %}
+        {% endif %}
         {% for label, options in menu_categories %}
             <h3 class="h5 mt-3">{{ label }}</h3>
             <ul class="list-group list-group-flush">
@@ -16,6 +27,7 @@
                         {% include 'menu/dish_photo.html' with dish=option.dish photo_class='menu-summary-photo' only %}
                         <div>
                             <a href="{% url 'menu:dish-detail' option.dish.pk %}">{{ option.dish.name }}</a>
+                            <span class="d-block small text-body-secondary">Голосов за блюдо — {{ option.votes }}</span>
                             {% if option.excluded_ingredients %}
                                 <span class="d-block small preference-warning">
                                     Гости просят исключить {{ option.excluded_ingredients|join:", " }}.
@@ -26,7 +38,13 @@
                 {% endfor %}
             </ul>
         {% empty %}
-            <p class="text-body-secondary mb-0">Выберите блюда, которые хотите подать на праздник.</p>
+            <p class="text-body-secondary mb-0">{% if preview %}Нет доступных блюд. Текущее меню сохранено без изменений.{% else %}<a href="{% url 'menu:event-guests' event.pk %}">Укажите любимые блюда гостей</a> для персонального подбора или выберите блюда вручную.{% endif %}</p>
         {% endfor %}
+        {% if preview and menu_categories %}
+            <form method="post" class="mt-4">
+                {% csrf_token %}
+                <button class="btn btn-holiday">{% if event.menu_dishes.exists %}Заменить текущее меню{% else %}Сохранить меню{% endif %}</button>
+            </form>
+        {% endif %}
     </section>
 {% endblock %}

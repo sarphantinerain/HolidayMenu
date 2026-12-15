@@ -7,9 +7,31 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
         <h2 class="section-title mb-0">{{ guest.name }}</h2>
         <a class="btn btn-outline-holiday" href="{% url 'menu:event-guests' event.pk %}">
-            {% if preferences %}Готово{% else %}Пропустить{% endif %}
+            {% if preferences or guest.favorite_dishes.exists %}Готово{% else %}Пропустить{% endif %}
         </a>
     </div>
+
+    <section class="surface p-4 mb-3">
+        <h3 class="h5">Любимые блюда</h3>
+        <p class="text-body-secondary">Отметьте несколько блюд. Чем больше гостей выберут одно блюдо, тем выше оно окажется в списке.</p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="favorites">
+            {{ favorites.favorite_dishes.errors }}
+            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">
+                {% for choice in favorites.favorite_dishes %}
+                    <div class="col">
+                        <label class="d-flex gap-2 align-items-center border rounded p-2 h-100">
+                            {{ choice.tag }} {{ choice.choice_label }}
+                        </label>
+                    </div>
+                {% empty %}
+                    <p class="w-100">В каталоге пока нет блюд.</p>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-holiday mt-3">Сохранить любимые блюда</button>
+        </form>
+    </section>
 
     <div class="row g-3">
         <div class="col-lg-7">

@@ -4,7 +4,7 @@
 
 {% block event_content %}
     <h2 class="section-title">Статистика предпочтений</h2>
-    <p class="text-body-secondary mb-4">Заполнили предпочтения <strong>{{ report.guests_with_preferences }} из {{ guest_count }}</strong> гостей.</p>
+    <p class="text-body-secondary mb-4">Указали предпочтения по ингредиентам <strong>{{ report.guests_with_preferences }} из {{ guest_count }}</strong> гостей.</p>
 
     {% if report.ingredients %}
         <figure class="surface p-2 p-sm-4 mb-3">
@@ -39,6 +39,6 @@
             </table>
         </div>
     {% else %}
-        <p class="surface p-4">Предпочтения появятся здесь после заполнения карточек гостей.</p>
+        <p class="surface p-4">Предпочтения появятся здесь, когда вы укажете ингредиенты в карточках гостей.</p>
     {% endif %}
 {% endblock %}

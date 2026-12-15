@@ -26,8 +26,27 @@ class RegistrationForm(BootstrapFields, UserCreationForm):
 class EventForm(BootstrapFields, forms.ModelForm):
     class Meta:
         model = Event
-        fields = ['name', 'date']
+        fields = ['name', 'date', 'guest_count']
         widgets = {'date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+
+
+class GuestCountForm(BootstrapFields, forms.ModelForm):
+    class Meta:
+        model = Event
+        fields = ['guest_count']
+
+    def clean_guest_count(self):
+        count = self.cleaned_data['guest_count']
+        if count and count < self.instance.guests.count():
+            raise forms.ValidationError('Количество гостей меньше числа добавленных имён.')
+        return count
+
+
+class FavoritesForm(forms.ModelForm):
+    class Meta:
+        model = Guest
+        fields = ['favorite_dishes']
+        widgets = {'favorite_dishes': forms.CheckboxSelectMultiple()}
 
 
 class GuestForm(BootstrapFields, forms.ModelForm):

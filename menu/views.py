@@ -15,7 +15,10 @@ from services.preference_statistics import (
 )
 from services.shopping_list import build_shopping_list
 
-from .forms import EventForm, EventMenuForm, GuestForm, GuestPreferenceForm, RegistrationForm
+from .forms import (
+    EventForm, EventMenuForm, FavoritesForm, GuestCountForm, GuestForm,
+    GuestPreferenceForm, RegistrationForm,
+)
 from .models import Dish, Guest, GuestPreference, Ingredient
 
 
@@ -55,7 +58,16 @@ def create_event(request):
 @require_http_methods(['GET', 'HEAD', 'POST'])
 def event_guests(request, pk):
     event = get_object_or_404(request.user.events, pk=pk)
-    form = GuestForm(request.POST if request.method == 'POST' else None)
+    changing_count = request.POST.get('action') == 'count'
+    count_form = GuestCountForm(
+        request.POST if changing_count else None, instance=event,
+        initial={'guest_count': event.party_size if event.guest_count else None},
+    )
+    if changing_count and count_form.is_valid():
+        count_form.save()
+        messages.success(request, 'Количество гостей обновлено.')
+        return redirect('menu:event-guests', pk=pk)
+    form = GuestForm(request.POST if request.method == 'POST' and not changing_count else None)
     if request.method == 'POST' and form.is_valid():
         guest = form.save(commit=False)
         guest.event = event
@@ -66,7 +78,8 @@ def event_guests(request, pk):
     return render(request, 'menu/event_guests.html', {
         'event': event,
         'stage': 'guests',
-        'guests': event.guests.all(),
+        'guests': event.guests.prefetch_related('favorite_dishes'),
+        'count_form': count_form,
         'form': form,
     })
 
@@ -78,6 +91,22 @@ def event_menu(request, pk):
     return render(request, 'menu/event_menu.html', {
         'event': event,
         'menu_categories': group_menu_options(score_dishes(event, event.menu_dishes.all())),
+    })
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
+def auto_menu(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    groups = group_menu_options(score_dishes(event, Dish.objects.all()))
+    selected = [(label, options[:1]) for label, options in groups if options[0].recommendable]
+    skipped = [label for label, options in groups if not options[0].recommendable]
+    if request.method == 'POST' and selected:
+        event.menu_dishes.set([options[0].dish for _, options in selected])
+        messages.success(request, 'Меню сохранено. Список продуктов обновлён.')
+        return redirect('menu:event-menu', pk=pk)
+    return render(request, 'menu/event_menu.html', {
+        'event': event, 'menu_categories': selected, 'preview': True, 'skipped': skipped,
     })
 
 
@@ -126,7 +155,7 @@ def choose_event_dishes(request, pk, category):
 def event_shopping(request, pk):
     event = get_object_or_404(request.user.events, pk=pk)
     dishes = list(event.menu_dishes.all())
-    guest_count = event.guests.count()
+    guest_count = event.party_size
     return render(request, 'menu/event_shopping.html', {
         'event': event,
         'stage': 'shopping',
@@ -146,7 +175,7 @@ def event_statistics(request, pk):
         'event': event,
         'stage': 'statistics',
         'report': report,
-        'guest_count': event.guests.count(),
+        'guest_count': event.party_size,
         'chart_limit': CHART_INGREDIENT_LIMIT,
     })
 
@@ -168,7 +197,15 @@ def guest_detail(request, event_pk, pk):
     guest = get_object_or_404(
         Guest.objects.select_related('event'), pk=pk, event_id=event_pk, event__owner=request.user
     )
-    form = GuestPreferenceForm(request.POST if request.method == 'POST' else None)
+    editing_favorites = request.POST.get('action') == 'favorites'
+    favorites = FavoritesForm(request.POST if editing_favorites else None, instance=guest)
+    if editing_favorites and favorites.is_valid():
+        favorites.save()
+        messages.success(request, 'Любимые блюда сохранены.')
+        return redirect('menu:guest-detail', event_pk=event_pk, pk=pk)
+    form = GuestPreferenceForm(
+        request.POST if request.method == 'POST' and not editing_favorites else None
+    )
     if request.method == 'POST' and form.is_valid():
         guest.preferences.update_or_create(
             ingredient=form.cleaned_data['ingredient'],
@@ -181,6 +218,7 @@ def guest_detail(request, event_pk, pk):
         'event': guest.event,
         'stage': 'guests',
         'guest': guest,
+        'favorites': favorites,
         'preferences': guest.preferences.select_related('ingredient'),
         'has_ingredients': Ingredient.objects.exists(),
         'form': form,

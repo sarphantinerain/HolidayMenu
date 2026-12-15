@@ -18,6 +18,7 @@ urlpatterns = [
     path('events/new/', views.create_event, name='event-create'),
     path('events/<int:pk>/', views.event_menu, name='event-detail'),
     path('events/<int:pk>/menu/', views.event_menu, name='event-menu'),
+    path('events/<int:pk>/menu/auto/', views.auto_menu, name='auto-menu'),
     path('events/<int:pk>/menu/choose/<slug:category>/', views.choose_event_dishes, name='event-menu-choose'),
     path('events/<int:pk>/guests/', views.event_guests, name='event-guests'),
     path('events/<int:pk>/shopping/', views.event_shopping, name='event-shopping'),

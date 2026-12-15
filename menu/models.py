@@ -14,6 +14,15 @@ class Event(models.Model):
     )
     name = models.CharField('название', max_length=150)
     date = models.DateField('дата')
+    guest_count = models.PositiveIntegerField(
+        'количество гостей', blank=True, null=True, validators=[MinValueValidator(1)],
+        help_text='Можно оставить пустым, чтобы считать гостей по именам.',
+    )
+
+    @property
+    def party_size(self):
+        return max(self.guest_count or 0, self.guests.count())
+
     menu_dishes = models.ManyToManyField(
         'Dish', related_name='event_menus', blank=True, verbose_name='блюда меню'
     )
@@ -28,6 +37,9 @@ class Event(models.Model):
 
 
 class Guest(models.Model):
+    favorite_dishes = models.ManyToManyField(
+        'Dish', related_name='fans', blank=True, verbose_name='любимые блюда'
+    )
     event = models.ForeignKey(
         Event, on_delete=models.CASCADE, related_name='guests', verbose_name='мероприятие'
     )

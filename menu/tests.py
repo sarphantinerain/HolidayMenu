@@ -296,6 +296,73 @@ class MenuSelectionTests(TestCase):
             DishIngredient.objects.create(dish=dish, ingredient=ingredient, quantity=100)
         return dish
 
+    def test_planned_count_scales_shopping_without_named_guests(self):
+        self.client.force_login(self.host)
+        data = {'name': 'Ужин', 'date': '2026-12-30', 'guest_count': 10}
+        self.client.post(reverse('menu:event-create'), data)
+        event = self.host.events.get(name='Ужин')
+        event.menu_dishes.add(self.add_dish('Пюре', [self.apple]))
+        shopping = reverse('menu:event-shopping', args=[event.pk])
+        self.assertEqual(self.client.get(shopping).context['shopping_list'][0].quantity, 1000)
+        url = reverse('menu:event-guests', args=[event.pk])
+        self.client.post(url, {'name': 'Саша'})
+        self.client.post(url, {'action': 'count', 'guest_count': 5})
+        self.assertEqual(self.client.get(shopping).context['guest_count'], 5)
+        for invalid in [0, -1, '1.5']:
+            response = self.client.post(url, {'action': 'count', 'guest_count': invalid})
+            self.assertIn('guest_count', response.context['count_form'].errors)
+        self.client.post(url, {'action': 'count', 'guest_count': ''})
+        self.assertEqual(self.client.get(shopping).context['guest_count'], 1)
+
+    def test_favorites_can_be_selected_and_cleared(self):
+        self.client.force_login(self.host)
+        a = self.add_dish('Пирог', [self.apple])
+        b = self.add_dish('Сок', [self.pear], Dish.Category.DRINK)
+        url = reverse('menu:guest-detail', args=[self.event.pk, self.anna.pk])
+        response = self.client.post(url, {'action': 'favorites', 'favorite_dishes': [a.pk, b.pk]})
+        self.assertRedirects(response, url)
+        self.assertContains(self.client.get(url), 'checked', count=2)
+        self.assertEqual(self.anna.favorite_dishes.count(), 2)
+        self.client.post(url, {'action': 'favorites'})
+        self.assertFalse(self.anna.favorite_dishes.exists())
+
+    def test_automatic_selection_uses_event_votes_and_preserves_menu_until_saved(self):
+        self.client.force_login(self.host)
+        loser = self.add_dish('А', [self.pear])
+        winner = self.add_dish('Б', [self.apple])
+        drink = self.add_dish('Сок', [self.pear], Dish.Category.DRINK)
+        self.anna.favorite_dishes.add(winner, loser)
+        self.boris.favorite_dishes.add(winner)
+        other = self.host.events.create(name='Ужин', date=self.event.date)
+        other.guests.create(name='Ира').favorite_dishes.add(loser)
+        self.event.menu_dishes.add(loser)
+        url = reverse('menu:auto-menu', args=[self.event.pk])
+        self.assertContains(self.client.get(url), 'Голосов за блюдо — 2')
+        self.assertEqual(self.event.menu_dishes.get(), loser)
+        self.assertRedirects(self.client.post(url), reverse('menu:event-menu', args=[self.event.pk]))
+        self.assertCountEqual(self.event.menu_dishes.all(), [winner, drink])
+
+    def test_automatic_selection_skips_conflicts_and_empty_recipes(self):
+        self.client.force_login(self.host)
+        conflict = self.add_dish('Пирог', [self.nuts])
+        safe = self.add_dish('Яблоки', [self.apple])
+        incomplete = self.add_dish('Без состава', [])
+        self.anna.favorite_dishes.add(conflict, incomplete)
+        self.boris.preferences.create(ingredient=self.nuts, kind=GuestPreference.Kind.EXCLUDES)
+        url = reverse('menu:auto-menu', args=[self.event.pk])
+        self.client.post(url)
+        self.assertEqual(self.event.menu_dishes.get(), safe)
+        self.boris.preferences.create(ingredient=self.apple, kind=GuestPreference.Kind.EXCLUDES)
+        self.assertContains(self.client.post(url), 'Нет доступных блюд')
+        self.assertEqual(self.event.menu_dishes.get(), safe)
+
+    def test_other_user_cannot_generate_menu_or_change_favorites(self):
+        self.client.force_login(get_user_model().objects.create_user(username='other-host'))
+        url = reverse('menu:guest-detail', args=[self.event.pk, self.anna.pk])
+        self.assertEqual(self.client.post(url, {'action': 'favorites'}).status_code, 404)
+        auto = reverse('menu:auto-menu', args=[self.event.pk])
+        self.assertEqual(self.client.post(auto).status_code, 404)
+
     def test_groups_alternatives_and_flags_exclusions(self):
         incomplete = self.add_dish('Без состава', [])
         conflict = self.add_dish('Ореховый десерт', [self.nuts, self.apple])
