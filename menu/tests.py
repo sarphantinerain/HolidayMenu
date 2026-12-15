@@ -20,6 +20,15 @@ class AccountTests(TestCase):
             username='host', password=self.password
         )
 
+    def test_telegram_launch_is_public_but_does_not_log_in_from_url_parameters(self):
+        response = self.client.get(reverse('menu:telegram'), {'user': self.user.pk})
+        self.assertContains(response, 'telegram-web-app.js')
+        self.assertContains(response, 'menu/telegram.js')
+        self.assertTrue(response.wsgi_request.user.is_anonymous)
+        self.assertIn('https://web.telegram.org', response['Content-Security-Policy'])
+        self.assertNotContains(self.client.get('/'), 'telegram-web-app.js')
+        self.assertEqual(self.client.get('/admin/login/')['X-Frame-Options'], 'DENY')
+
     def test_registration_creates_an_ordinary_user(self):
         response = self.client.post(
             reverse('menu:register'),

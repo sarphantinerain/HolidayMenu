@@ -31,6 +31,12 @@ docker compose exec web python manage.py test
 
 Для создания администратора в базе контейнера используйте `docker compose exec web python manage.py createsuperuser`.
 
+## Telegram Mini App
+
+Путь `/telegram/` открывает главную страницу в Telegram и разворачивает окно Mini App. Вход и регистрация работают через учётные записи Django. Данные профиля Telegram не используются для входа. Укажите полный HTTPS-адрес этого пути в настройках кнопки меню бота. Токен бота приложению не требуется.
+
+Для запуска через WSGI задайте `DJANGO_DEBUG=0`, отдельный случайный `DJANGO_SECRET_KEY`, имя сайта в `DJANGO_ALLOWED_HOSTS` и постоянный путь к SQLite в `DJANGO_DB_PATH`. Используйте `DJANGO_TRUST_HTTPS_PROXY=1` только за доверенным прокси, который сам устанавливает X-Forwarded-Proto. Выполните миграции, `seed_catalog --if-empty` и `collectstatic --noinput`. Настройте раздачу `/static/` из каталога `staticfiles/`.
+
 ## Учётные записи
 
 Обычная учётная запись создаётся через ссылку «Регистрация» на главной странице. После входа открывается личный кабинет.

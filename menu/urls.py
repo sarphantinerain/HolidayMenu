@@ -9,6 +9,9 @@ app_name = 'menu'
 
 urlpatterns = [
     path('', TemplateView.as_view(template_name='menu/home.html'), name='home'),
+    path('telegram/', TemplateView.as_view(
+        template_name='menu/home.html', extra_context={'telegram_launch': True}
+    ), name='telegram'),
     path('register/', views.register, name='register'),
     path('login/', LoginView.as_view(
         template_name='menu/login.html', authentication_form=SignInForm

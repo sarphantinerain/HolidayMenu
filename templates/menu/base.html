@@ -4,6 +4,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% if telegram_launch %}
+        <script src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
+        <script src="{% static 'menu/telegram.js' %}" defer></script>
+    {% endif %}
     <title>{% block title %}Что приготовить на праздник{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'vendor/bootstrap/bootstrap.min.css' %}">
     <link rel="stylesheet" href="{% static 'menu/site.css' %}?v=2">
