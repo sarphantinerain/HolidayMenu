@@ -9,14 +9,14 @@
         {{ search.as_div }}
         <button class="btn btn-holiday mt-3">Загрузить из Викиучебника</button>
     </form>
-    <p class="small mt-3 mb-0">Укажите точное название, например «Сырники», «Борщ» или «Лимонад». Если вариантов несколько, показываем первый подходящий список.</p>
+    <p class="small mt-3 mb-0">Введите название блюда, например «борщ» или «пицца». Проверим до пяти страниц Викиучебника и покажем первый рецепт с составом и приготовлением.</p>
 </section>
 {% if recipe %}
 <section class="surface p-4 mb-3">
     <h2 class="section-title">{{ recipe.name }}</h2>
     <ul>{% for line in recipe.ingredients %}<li>{{ line }}</li>{% endfor %}</ul>
     {{ recipe.instructions|linebreaks }}
-    <a href="{{ recipe.url }}" target="_blank" rel="noopener">Викиучебник · источник и авторы</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+    <a href="{{ recipe.url }}" target="_blank" rel="noopener">Викиучебник · {{ recipe.source_title }} · источник и авторы</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
 </section>
 {% endif %}
 {% if editor %}

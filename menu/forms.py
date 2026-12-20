@@ -77,7 +77,7 @@ class RecipeSearchForm(BootstrapFields, forms.Form):
 
 
 class RecipeReviewForm(BootstrapFields, forms.Form):
-    source_title = forms.CharField(max_length=55, widget=forms.HiddenInput)
+    source_title = forms.CharField(max_length=150, widget=forms.HiddenInput)
     name = forms.CharField(label='Блюдо', max_length=150)
     category = forms.ChoiceField(label='Категория', choices=Dish.Category.choices)
     servings = forms.IntegerField(label='Количество порций', min_value=1)

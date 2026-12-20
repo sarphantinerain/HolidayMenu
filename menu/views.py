@@ -329,7 +329,7 @@ def online_recipe(request):
         else:
             if allowed:
                 editor = RecipeReviewForm(initial={
-                    'source_title': title, 'name': recipe.name,
+                    'source_title': recipe.source_title, 'name': recipe.name,
                     'instructions': recipe.instructions,
                     'ingredients': '\n'.join(recipe.ingredients),
                 })

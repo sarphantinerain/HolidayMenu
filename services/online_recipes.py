@@ -1,7 +1,10 @@
+import json
+import re
+from time import monotonic
 from dataclasses import dataclass
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from bs4 import BeautifulSoup
@@ -20,12 +23,10 @@ class OnlineRecipe:
     ingredients: list[str]
     instructions: str
     url: str
+    source_title: str = ""
 
 
 def recipe_url(title):
-    # «Борщ» в Викиучебнике — оглавление без рецептов.
-    if title.strip().casefold() in ('борщ', 'украинский борщ', 'борщ украинский'):
-        title = 'Украинский борщ'
     slug = title.strip().replace(' ', '_')
     slug = slug[:1].upper() + slug[1:]
     return 'https://ru.wikibooks.org/wiki/' + quote('Рецепт:' + slug, safe=':')
@@ -40,8 +41,25 @@ def parse_page(html, url):
     if content and heading:
         for extra in content.select('sup, .mw-editsection, table, .navbox'):
             extra.decompose()
-        for tag in content.select('h1,h2,h3,h4,h5,h6,dt,p,ol,ul'):
+        for tag in content.select('h1,h2,h3,h4,h5,h6,dt,dd,p,ol,ul'):
+            if tag.name == 'dd':
+                if section == 'ingredients' and not tag.find('dd'):
+                    ingredients.append(tag.get_text(' ', strip=True))
+                continue
             text = tag.get_text(' ', strip=True)
+            if tag.name == 'p':
+                label, sep, body = text.partition(':')
+                if sep and label.casefold().strip() in ('ингредиенты', 'состав', 'приготовление'):
+                    if steps:
+                        break
+                    if label.casefold().strip() == 'приготовление':
+                        if ingredients and body.strip():
+                            steps.append(body.strip())
+                            break
+                        section = 'steps' if ingredients else None
+                    else:
+                        section = 'ingredients'
+                    continue
             if tag.name.startswith('h') or tag.name == 'dt':
                 if steps:
                     break
@@ -65,26 +83,77 @@ def parse_page(html, url):
                 else:
                     steps.append(text)
     if not ingredients or not steps:
-        raise RecipeImportError('На странице нет отдельного списка ингредиентов и шагов. Попробуйте «Сырники».')
+        raise NoRecipe('На странице нет состава и приготовления.')
     return OnlineRecipe(heading.get_text(strip=True).removeprefix('Рецепт:'),
                         ingredients, '\n\n'.join(steps), url)
 
 
-def fetch_recipe(title):
-    url = recipe_url(title)
+class NoRecipe(RecipeImportError):
+    """Страница отсутствует или не содержит пригодного рецепта."""
+
+
+def download(url, deadline):
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise RecipeImportError('Поиск занял слишком много времени. Уточните название.')
     request = Request(url, headers={
         'User-Agent': 'HolidayMenu/1.0 (https://github.com/sarphantinerain/HolidayMenu)',
     })
     limit = 2_000_000
     try:
-        with build_opener(NoRedirect()).open(request, timeout=7) as response:
+        with build_opener(NoRedirect()).open(request, timeout=min(7, remaining)) as response:
             html = response.read(limit + 1)
     except HTTPError as exc:
-        if exc.code == 404:
-            raise RecipeImportError('Рецепт не найден. Проверьте точное название.') from exc
+        if exc.code in (301, 302, 404):
+            raise NoRecipe('Страница не найдена.') from exc
         raise RecipeImportError('Викиучебник не отдал страницу. Попробуйте позже.') from exc
     except (OSError, HTTPException) as exc:
         raise RecipeImportError('Не удалось связаться с Викиучебником. Повторите позже.') from exc
     if len(html) > limit:
         raise RecipeImportError('Страница слишком большая для импорта.')
-    return parse_page(html, url)
+    return html
+
+
+def words(title):
+    return re.findall(r'[^\W_]+', title.casefold().replace('ё', 'е'))
+
+
+def candidates(title, deadline):
+    yield title
+    tokens = words(title)
+    if not tokens:
+        return
+    params = urlencode({
+        'action': 'query', 'format': 'json', 'list': 'search',
+        'srnamespace': 104,  # Раздел «Рецепт» русского Викиучебника
+        'srsearch': 'intitle:' + ' '.join(tokens), 'srprop': '', 'srlimit': 15,
+    })
+    try:
+        data = download('https://ru.wikibooks.org/w/api.php?' + params, deadline)
+        hits = json.loads(data)['query']['search']
+    except (NoRecipe, ValueError, KeyError, TypeError) as exc:
+        raise RecipeImportError('Поиск Викиучебника недоступен. Повторите позже.') from exc
+
+    seen = {title}
+    for hit in hits:
+        name = hit['title'].removeprefix('Рецепт:')
+        if name in seen or len(name) > 150 or not set(tokens).issubset(words(name)):
+            continue
+        seen.add(name)
+        yield name
+        if len(seen) >= 5:
+            break
+
+
+def fetch_recipe(title):
+    deadline = monotonic() + 15
+    title = ' '.join(title.split())
+    for name in candidates(title[:1].upper() + title[1:], deadline):
+        url = recipe_url(name)
+        try:
+            recipe = parse_page(download(url, deadline), url)
+        except NoRecipe:
+            continue
+        recipe.source_title = name
+        return recipe
+    raise RecipeImportError('Не нашли рецепт с составом и приготовлением. Попробуйте другое название или меньше слов.')

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from services.online_recipes import parse_page, recipe_url
+from services.online_recipes import fetch_recipe, parse_page, recipe_url
 from services.recipe_import import RecipeImportError
 from .models import Dish, DishIngredient, Ingredient
 
@@ -75,7 +75,6 @@ class HolidayTests(TestCase):
         self.assertTrue(recipe_url('https://example.com').startswith('https://ru.wikibooks.org/wiki/'))
 
     def test_borsch_first_complete_variant(self):
-        self.assertEqual(recipe_url('Борщ'), recipe_url('Украинский борщ'))
         html = """<h1>Рецепт:Украинский борщ</h1><div class="mw-parser-output">
             <h1>Первый</h1><dl><dt>Приготовление</dt></dl><p>Без состава.</p>
             <h1>Второй</h1><dl><dt>Ингредиенты<sup>[2]</sup></dt></dl>
@@ -86,6 +85,31 @@ class HolidayTests(TestCase):
         self.assertEqual(result.name, 'Второй')
         self.assertEqual(result.ingredients, ['Свёкла'])
         self.assertEqual(result.instructions.split(), ['Нарезать.', 'Сварить.'])
+
+    @patch('services.online_recipes.download')
+    def test_search_skips_unrelated_and_incomplete_pages(self, download):
+        download.side_effect = [
+            b'<html></html>',
+            '{"query":{"search":[{"title":"Рецепт:Суп картофельный"},'
+            '{"title":"Рецепт:Грибной суп"},{"title":"Рецепт:Грибной суп с рисом"}]}}'.encode(),
+            b'<html></html>',
+            ('<h1>Грибной суп с рисом</h1><div class="mw-parser-output">'
+             '<p>Ингредиенты:</p><ul><li>Грибы</li></ul><p>Приготовление: Сварить.</p></div>').encode(),
+        ]
+        result = fetch_recipe('суп грибной')
+        self.assertEqual(result.source_title, 'Грибной суп с рисом')
+        self.assertEqual(result.url, recipe_url(result.source_title))
+        self.assertEqual(download.call_args.args[0], result.url)
+        self.assertEqual(result.instructions, 'Сварить.')
+
+    @patch('services.online_recipes.download')
+    def test_search_limit(self, download):
+        import json
+        hits = [{'title': f'Рецепт:Суп {i}'} for i in range(10)]
+        download.side_effect = [b'<html/>', json.dumps({'query': {'search': hits}})] + [b'<html/>'] * 4
+        with self.assertRaisesMessage(RecipeImportError, 'Не нашли рецепт'):
+            fetch_recipe('Суп')
+        self.assertEqual(download.call_count, 6)
 
     def test_unavailable_source(self):
         with self.assertRaises(RecipeImportError):
