@@ -23,6 +23,9 @@ class OnlineRecipe:
 
 
 def recipe_url(title):
+    # «Борщ» в Викиучебнике — оглавление без рецептов.
+    if title.strip().casefold() in ('борщ', 'украинский борщ', 'борщ украинский'):
+        title = 'Украинский борщ'
     slug = title.strip().replace(' ', '_')
     slug = slug[:1].upper() + slug[1:]
     return 'https://ru.wikibooks.org/wiki/' + quote('Рецепт:' + slug, safe=':')
@@ -37,23 +40,30 @@ def parse_page(html, url):
     if content and heading:
         for extra in content.select('sup, .mw-editsection, table, .navbox'):
             extra.decompose()
-        for tag in content.select('h2,h3,h4,p,ol,ul'):
+        for tag in content.select('h1,h2,h3,h4,h5,h6,dt,p,ol,ul'):
             text = tag.get_text(' ', strip=True)
-            if tag.name.startswith('h'):
+            if tag.name.startswith('h') or tag.name == 'dt':
                 if steps:
                     break
                 key = text.casefold().strip(': ')
-                if key in ('ингредиенты', 'состав', 'продукты'):
+                if tag.name == 'h1':
+                    heading = tag
+                    section = None
+                    ingredients = []
+                elif key in ('ингредиенты', 'состав', 'продукты'):
                     section = 'ingredients'
                 elif key in ('приготовление', 'способ приготовления', 'процесс приготовления'):
-                    section = 'steps'
+                    section = 'steps' if ingredients else None
                 else:
                     section = None
                     ingredients = []
             elif section == 'ingredients' and tag.name in ('ul', 'ol') and not ingredients:
                 ingredients = [li.get_text(' ', strip=True) for li in tag.find_all('li', recursive=False)]
             elif section == 'steps' and text and not tag.find_parent(['ul', 'ol']):
-                steps.append(text)
+                if tag.name in ('ol', 'ul'):
+                    steps.extend(li.get_text(' ', strip=True) for li in tag.find_all('li', recursive=False))
+                else:
+                    steps.append(text)
     if not ingredients or not steps:
         raise RecipeImportError('На странице нет отдельного списка ингредиентов и шагов. Попробуйте «Сырники».')
     return OnlineRecipe(heading.get_text(strip=True).removeprefix('Рецепт:'),

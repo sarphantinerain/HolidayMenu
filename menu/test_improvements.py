@@ -74,6 +74,19 @@ class HolidayTests(TestCase):
         self.assertEqual(self.client.post(url, {'save': 1}).status_code, 403)
         self.assertTrue(recipe_url('https://example.com').startswith('https://ru.wikibooks.org/wiki/'))
 
+    def test_borsch_first_complete_variant(self):
+        self.assertEqual(recipe_url('Борщ'), recipe_url('Украинский борщ'))
+        html = """<h1>Рецепт:Украинский борщ</h1><div class="mw-parser-output">
+            <h1>Первый</h1><dl><dt>Приготовление</dt></dl><p>Без состава.</p>
+            <h1>Второй</h1><dl><dt>Ингредиенты<sup>[2]</sup></dt></dl>
+            <ul><li>Свёкла</li></ul><dl><dt>Приготовление</dt></dl>
+            <ol><li>Нарезать.</li><li>Сварить.</li></ol>
+            <h1>Третий</h1><p>Другой рецепт.</p></div>"""
+        result = parse_page(html.encode(), recipe_url('Борщ'))
+        self.assertEqual(result.name, 'Второй')
+        self.assertEqual(result.ingredients, ['Свёкла'])
+        self.assertEqual(result.instructions.split(), ['Нарезать.', 'Сварить.'])
+
     def test_unavailable_source(self):
         with self.assertRaises(RecipeImportError):
             parse_page(b'<html></html>', 'https://ru.wikibooks.org/')
