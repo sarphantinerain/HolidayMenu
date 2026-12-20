@@ -1,0 +1,33 @@
+{% extends 'menu/base.html' %}
+{% block title %}Рецепты из интернета — HolidayMenu{% endblock %}
+{% block content %}
+<p><a href="{% url 'menu:catalog' %}">К каталогу</a></p>
+<h1 class="page-title">Рецепты из интернета</h1>
+<section class="surface p-4 mb-3">
+    <form method="post" class="site-form">
+        {% csrf_token %}
+        {{ search.as_div }}
+        <button class="btn btn-holiday mt-3">Загрузить из Викиучебника</button>
+    </form>
+    <p class="small mt-3 mb-0">Укажите точное название, например «Сырники» или «Лимонад». Если вариантов несколько, показываем первый подходящий список.</p>
+</section>
+{% if recipe %}
+<section class="surface p-4 mb-3">
+    <h2 class="section-title">{{ recipe.name }}</h2>
+    <ul>{% for line in recipe.ingredients %}<li>{{ line }}</li>{% endfor %}</ul>
+    {{ recipe.instructions|linebreaks }}
+    <a href="{{ recipe.url }}" target="_blank" rel="noopener">Викиучебник · источник и авторы</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>
+</section>
+{% endif %}
+{% if editor %}
+<section class="surface p-4">
+    <h2 class="section-title">Проверка перед добавлением</h2>
+    <p>Уточните порции и количества. Используйте названия из каталога и одну строку на продукт, например «500 г Творог» или «1 шт. Яйцо».</p>
+    <form method="post" class="site-form d-grid gap-3">
+        {% csrf_token %}
+        {{ editor.as_div }}
+        <button name="save" value="1" class="btn btn-holiday">Добавить в каталог</button>
+    </form>
+</section>
+{% endif %}
+{% endblock %}

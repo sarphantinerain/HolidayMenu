@@ -1,0 +1,96 @@
+from datetime import date
+from io import BytesIO
+from unittest.mock import patch
+
+from PIL import Image
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.urls import reverse
+
+from services.online_recipes import parse_page, recipe_url
+from services.recipe_import import RecipeImportError
+from .models import Dish, DishIngredient, Ingredient
+
+
+class HolidayTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = get_user_model().objects.create_user('host')
+        cls.other = get_user_model().objects.create_user('other')
+        cls.event = cls.owner.events.create(name='Ужин', date=date.today())
+        cls.guest = cls.event.guests.create(name='Аня')
+        cls.dish = Dish.objects.create(name='Пюре', category='side', instructions='Размять')
+        cls.guest.favorite_dishes.add(cls.dish)
+
+    def setUp(self):
+        self.client.force_login(self.owner)
+
+    def test_guest_confirmation_and_deletion(self):
+        url = reverse('menu:guest-delete', args=[self.event.pk, self.guest.pk])
+        self.assertContains(self.client.get(url), 'Аня')
+        self.assertEqual(self.event.party_size, 1)
+        self.assertEqual(self.client.post(url).status_code, 302)
+        self.assertEqual(self.event.party_size, 0)
+        self.assertFalse(self.dish.fans.exists())
+
+    def test_owner_only(self):
+        self.client.force_login(self.other)
+        url = reverse('menu:guest-delete', args=[self.event.pk, self.guest.pk])
+        self.assertEqual(self.client.post(url).status_code, 404)
+        self.assertEqual(self.event.party_size, 1)
+        chart = reverse('menu:favorite-chart', args=[self.event.pk])
+        self.assertEqual(self.client.get(chart).status_code, 404)
+
+    def test_only_dish_votes(self):
+        other = self.other.events.create(name='Обед', date=date.today())
+        other.guests.create(name='Миша').favorite_dishes.add(self.dish)
+        self.event.guests.create(name='Петя').favorite_dishes.add(self.dish)
+        page = self.client.get(reverse('menu:event-statistics', args=[self.event.pk]))
+        self.assertEqual(page.context['voters'], 2)
+        self.assertEqual(page.context['favorites'][0]['votes'], 2)
+        response = self.client.get(reverse('menu:favorite-chart', args=[self.event.pk]))
+        self.assertIn('no-store', response['Cache-Control'])
+        Image.open(BytesIO(response.content)).verify()
+
+    def test_partial_shopping(self):
+        salad = Dish.objects.create(name='Салат', category='salad')
+        item = Ingredient.objects.create(name='Огурцы', unit='g')
+        DishIngredient.objects.create(dish=salad, ingredient=item, quantity=200)
+        self.event.menu_dishes.add(self.dish, salad)
+        page = self.client.get(reverse('menu:event-shopping', args=[self.event.pk]))
+        self.assertContains(page, 'Расчёт неполный')
+        self.assertContains(page, 'Пюре')
+        self.assertContains(page, '200 г')
+
+    def test_scrape_and_preview(self):
+        html = '<h1>Рецепт:Сок</h1><div class="mw-parser-output"><h2>Состав</h2><ul><li>100 г яблок</li></ul><h2>Приготовление</h2><p>Отжать.</p></div>'
+        url = reverse('menu:online-recipe')
+        with patch('services.online_recipes.build_opener') as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = html.encode()
+            page = self.client.post(url, {'title': 'Сок'})
+            self.assertContains(page, '100 г яблок')
+            self.assertContains(page, 'Отжать.')
+            self.assertNotContains(page, 'Добавить в каталог')
+        self.assertEqual(self.client.post(url, {'save': 1}).status_code, 403)
+        self.assertTrue(recipe_url('https://example.com').startswith('https://ru.wikibooks.org/wiki/'))
+
+    def test_unavailable_source(self):
+        with self.assertRaises(RecipeImportError):
+            parse_page(b'<html></html>', 'https://ru.wikibooks.org/')
+        with patch('services.online_recipes.build_opener') as opener:
+            opener.return_value.open.side_effect = TimeoutError()
+            page = self.client.post(reverse('menu:online-recipe'), {'title': 'Сок'})
+            self.assertContains(page, 'Не удалось связаться')
+
+    def test_review_and_duplicate(self):
+        admin = get_user_model().objects.create_superuser('admin', password=None)
+        self.client.force_login(admin)
+        url = reverse('menu:online-recipe')
+        data = dict(save=1, name='Сок', source_title='Сок', servings=2,
+                    category='drink', ingredients='по вкусу', instructions='Отжать.')
+        self.assertContains(self.client.post(url, data), 'Не удалось разобрать')
+        self.assertFalse(Dish.objects.filter(name='Сок').exists())
+        data['ingredients'] = '200 г Яблоки'
+        for _ in range(2):
+            self.assertEqual(self.client.post(url, data).status_code, 302)
+        self.assertEqual(Dish.objects.get(name='Сок').ingredients.count(), 1)

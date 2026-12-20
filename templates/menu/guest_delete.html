@@ -1,0 +1,13 @@
+{% extends 'menu/event_base.html' %}
+{% block event_content %}
+<section class="surface p-4">
+    <h2 class="section-title">Удалить гостя «{{ guest.name }}»?</h2>
+    <p>Его любимые блюда и предпочтения будут удалены. Сохранённое меню останется прежним.</p>
+    {% if event.guest_count %}<p>Плановое количество гостей останется {{ event.guest_count }}. Его можно изменить на вкладке «Гости».</p>{% endif %}
+    <form method="post" class="d-flex gap-2">
+        {% csrf_token %}
+        <button class="btn btn-holiday">Удалить гостя</button>
+        <a class="btn btn-outline-holiday" href="{% url 'menu:event-guests' event.pk %}">Отмена</a>
+    </form>
+</section>
+{% endblock %}

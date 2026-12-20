@@ -3,8 +3,14 @@
 {% block event_content %}
     <section class="surface p-4">
         <h2 class="section-title">Список продуктов</h2>
+        {% if missing %}
+            <div class="alert alert-warning" role="alert">
+                <strong>Расчёт неполный.</strong> Нет состава для блюд «{{ missing|join:"», «" }}».
+                Эти блюда не учтены. <a href="{% url 'menu:event-menu' event.pk %}">Проверить меню</a>
+            </div>
+        {% endif %}
         {% if shopping_list %}
-            <p>Порций каждого блюда: <strong>{{ guest_count }}</strong>.</p>
+            <p>Порций на каждое учтённое блюдо: <strong>{{ guest_count }}</strong>.</p>
             <ul class="list-group list-group-flush">
                 {% for item in shopping_list %}
                     <li class="list-group-item d-flex flex-wrap justify-content-between gap-2">

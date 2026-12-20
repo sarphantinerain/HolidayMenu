@@ -70,3 +70,16 @@ class GuestPreferenceForm(BootstrapFields, forms.Form):
     kind = forms.ChoiceField(
         label='Предпочтение', choices=[('', 'Выберите предпочтение'), *GuestPreference.Kind.choices]
     )
+
+
+class RecipeSearchForm(BootstrapFields, forms.Form):
+    title = forms.CharField(label='Название рецепта', max_length=55, initial='Сырники')
+
+
+class RecipeReviewForm(BootstrapFields, forms.Form):
+    source_title = forms.CharField(max_length=55, widget=forms.HiddenInput)
+    name = forms.CharField(label='Блюдо', max_length=150)
+    category = forms.ChoiceField(label='Категория', choices=Dish.Category.choices)
+    servings = forms.IntegerField(label='Количество порций', min_value=1)
+    ingredients = forms.CharField(label='Состав на весь рецепт', widget=forms.Textarea)
+    instructions = forms.CharField(label='Приготовление', widget=forms.Textarea)

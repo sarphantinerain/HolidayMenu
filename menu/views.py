@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.http import Http404, HttpResponse
@@ -7,17 +8,19 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
+from services.online_recipes import fetch_recipe, recipe_url
+from services.recipe_import import ImportedRecipe, RecipeImportError, read_ingredient, store_recipe
 from services.menu_selection import group_menu_options, score_dishes
 from services.preference_statistics import (
     CHART_INGREDIENT_LIMIT,
-    analyze_preferences,
+    analyze_preferences, favorite_counts, render_favorites,
     render_preference_chart,
 )
 from services.shopping_list import build_shopping_list
 
 from .forms import (
     EventForm, EventMenuForm, FavoritesForm, GuestCountForm, GuestForm,
-    GuestPreferenceForm, RegistrationForm,
+    GuestPreferenceForm, RecipeReviewForm, RecipeSearchForm, RegistrationForm,
 )
 from .models import Dish, Guest, GuestPreference, Ingredient
 
@@ -161,6 +164,7 @@ def event_shopping(request, pk):
         'stage': 'shopping',
         'guest_count': guest_count,
         'dishes': dishes,
+        'missing': event.menu_dishes.filter(ingredients__isnull=True),
         'shopping_list': build_shopping_list(dishes, guest_count),
     })
 
@@ -175,6 +179,8 @@ def event_statistics(request, pk):
         'event': event,
         'stage': 'statistics',
         'report': report,
+        'favorites': favorite_counts(event),
+        'voters': event.guests.filter(favorite_dishes__isnull=False).distinct().count(),
         'guest_count': event.party_size,
         'chart_limit': CHART_INGREDIENT_LIMIT,
     })
@@ -257,4 +263,76 @@ def dish_detail(request, pk):
     return render(request, 'menu/dish_detail.html', {
         'dish': dish,
         'ingredients': dish.ingredient_amounts.select_related('ingredient'),
+    })
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def delete_guest(request, event_pk, pk):
+    event = get_object_or_404(request.user.events, pk=event_pk)
+    guest = get_object_or_404(event.guests, pk=pk)
+    if request.method == 'POST':
+        guest.delete()
+        messages.success(request, 'Гость и его голоса удалены. Сохранённое меню можно подобрать заново.')
+        return redirect('menu:event-guests', pk=event_pk)
+    return render(request, 'menu/guest_delete.html', {
+        'event': event, 'guest': guest, 'stage': 'guests',
+    })
+
+
+@never_cache
+@login_required
+@require_safe
+def favorite_chart(request, pk):
+    event = get_object_or_404(request.user.events, pk=pk)
+    rows = favorite_counts(event)
+    if not rows:
+        raise Http404
+    return HttpResponse(render_favorites(rows), content_type='image/png')
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def online_recipe(request):
+    saving = 'save' in request.POST
+    allowed = request.user.is_staff and request.user.has_perms([
+        'menu.add_dish', 'menu.add_ingredient', 'menu.add_dishingredient',
+    ])
+    search = RecipeSearchForm(request.POST if request.method == 'POST' and not saving else None)
+    recipe = editor = None
+    if saving:
+        if not allowed:
+            raise PermissionDenied
+        editor = RecipeReviewForm(request.POST)
+        if editor.is_valid():
+            data = editor.cleaned_data
+            try:
+                draft = ImportedRecipe(
+                    name=data['name'], instructions=data['instructions'],
+                    description='По материалам Викиучебника (CC BY-SA 4.0). Состав адаптирован.',
+                    source_url=recipe_url(data['source_title']), servings=data['servings'],
+                    ingredients=[read_ingredient(line) for line in data['ingredients'].splitlines()
+                                 if line.strip()],
+                )
+                dish, created = store_recipe(draft, data['category'])
+            except (RecipeImportError, ValidationError) as error:
+                editor.add_error(None, ' '.join(error.messages) if isinstance(error, ValidationError) else str(error))
+            else:
+                messages.success(request, 'Блюдо добавлено.' if created else 'Рецепт уже в каталоге.')
+                return redirect('menu:dish-detail', pk=dish.pk)
+    elif search.is_bound and search.is_valid():
+        title = search.cleaned_data['title']
+        try:
+            recipe = fetch_recipe(title)
+        except RecipeImportError as error:
+            search.add_error('title', str(error))
+        else:
+            if allowed:
+                editor = RecipeReviewForm(initial={
+                    'source_title': title, 'name': recipe.name,
+                    'instructions': recipe.instructions,
+                    'ingredients': '\n'.join(recipe.ingredients),
+                })
+    return render(request, 'menu/online_recipe.html', {
+        'search': search, 'editor': editor, 'recipe': recipe,
     })

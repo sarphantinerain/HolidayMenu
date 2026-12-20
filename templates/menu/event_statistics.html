@@ -4,6 +4,25 @@
 
 {% block event_content %}
     <h2 class="section-title">Статистика предпочтений</h2>
+    <section class="surface p-4 mb-4">
+        <h3 class="h5">Любимые блюда</h3>
+        {% if favorites %}
+            <p>Проголосовали <strong>{{ voters }} из {{ guest_count }}</strong> гостей. Можно выбрать несколько блюд.</p>
+            <img class="img-fluid d-block mx-auto" src="{% url 'menu:favorite-chart' event.pk %}" alt="Рейтинг любимых блюд по числу голосов">
+            {% if favorites|length > 10 %}<p>На диаграмме показаны первые 10 блюд.</p>{% endif %}
+            <ol class="list-group list-group-flush">
+            {% for row in favorites %}
+                <li class="list-group-item d-flex justify-content-between gap-2">
+                    <a href="{% url 'menu:dish-detail' row.pk %}">{{ row.name }}</a>
+                    <strong>{{ row.votes }}</strong>
+                </li>
+            {% endfor %}
+            </ol>
+        {% else %}
+            <a href="{% url 'menu:event-guests' event.pk %}">Выберите любимые блюда гостей</a>, чтобы увидеть рейтинг.
+        {% endif %}
+    </section>
+    <h3 class="h5">Ингредиенты</h3>
     <p class="text-body-secondary mb-4">Указали предпочтения по ингредиентам <strong>{{ report.guests_with_preferences }} из {{ guest_count }}</strong> гостей.</p>
 
     {% if report.ingredients %}

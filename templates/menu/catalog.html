@@ -3,7 +3,10 @@
 {% block title %}Каталог блюд — HolidayMenu{% endblock %}
 
 {% block content %}
-    <h1 class="page-title mb-4">Каталог блюд</h1>
+    <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-4">
+        <h1 class="page-title mb-0">Каталог блюд</h1>
+        <a class="btn btn-outline-holiday" href="{% url 'menu:online-recipe' %}">Рецепты из интернета</a>
+    </div>
     <form class="row g-2 align-items-end mb-4" method="get" action="{% url 'menu:catalog' %}">
         <div class="col-12 col-sm-auto">
             <label class="form-label" for="category">Категория</label>
