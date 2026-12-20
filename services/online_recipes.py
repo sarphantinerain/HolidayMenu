@@ -128,10 +128,10 @@ def candidates(title, deadline):
         'srnamespace': 104,  # Раздел «Рецепт» русского Викиучебника
         'srsearch': 'intitle:' + ' '.join(tokens), 'srprop': '', 'srlimit': 15,
     })
+    data = download('https://ru.wikibooks.org/w/api.php?' + params, deadline)
     try:
-        data = download('https://ru.wikibooks.org/w/api.php?' + params, deadline)
         hits = json.loads(data)['query']['search']
-    except (NoRecipe, ValueError, KeyError, TypeError) as exc:
+    except (ValueError, KeyError, TypeError) as exc:
         raise RecipeImportError('Поиск Викиучебника недоступен. Повторите позже.') from exc
 
     seen = {title}
@@ -145,15 +145,30 @@ def candidates(title, deadline):
             break
 
 
-def fetch_recipe(title):
+def find_recipes(title):
     deadline = monotonic() + 15
     title = ' '.join(title.split())
-    for name in candidates(title[:1].upper() + title[1:], deadline):
-        url = recipe_url(name)
-        try:
-            recipe = parse_page(download(url, deadline), url)
-        except NoRecipe:
-            continue
-        recipe.source_title = name
-        return recipe
+    results = []
+    error = None
+    try:
+        for name in candidates(title[:1].upper() + title[1:], deadline):
+            url = recipe_url(name)
+            try:
+                recipe = parse_page(download(url, deadline), url)
+            except NoRecipe:
+                continue
+            except RecipeImportError as exc:
+                error = exc
+                if monotonic() >= deadline:
+                    break
+                continue
+            recipe.source_title = name
+            results.append(recipe)
+    except RecipeImportError as exc:
+        # Сбой поиска не должен скрывать уже загруженный рецепт.
+        error = exc
+    if results:
+        return results
+    if error:
+        raise error
     raise RecipeImportError('Не нашли рецепт с составом и приготовлением. Попробуйте другое название или меньше слов.')

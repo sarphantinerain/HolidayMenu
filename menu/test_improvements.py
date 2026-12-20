@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from services.online_recipes import fetch_recipe, parse_page, recipe_url
+from services.online_recipes import find_recipes, parse_page, recipe_url
 from services.recipe_import import RecipeImportError
 from .models import Dish, DishIngredient, Ingredient
 
@@ -96,7 +96,7 @@ class HolidayTests(TestCase):
             ('<h1>Грибной суп с рисом</h1><div class="mw-parser-output">'
              '<p>Ингредиенты:</p><ul><li>Грибы</li></ul><p>Приготовление: Сварить.</p></div>').encode(),
         ]
-        result = fetch_recipe('суп грибной')
+        result, = find_recipes('суп грибной')
         self.assertEqual(result.source_title, 'Грибной суп с рисом')
         self.assertEqual(result.url, recipe_url(result.source_title))
         self.assertEqual(download.call_args.args[0], result.url)
@@ -108,8 +108,34 @@ class HolidayTests(TestCase):
         hits = [{'title': f'Рецепт:Суп {i}'} for i in range(10)]
         download.side_effect = [b'<html/>', json.dumps({'query': {'search': hits}})] + [b'<html/>'] * 4
         with self.assertRaisesMessage(RecipeImportError, 'Не нашли рецепт'):
-            fetch_recipe('Суп')
+            find_recipes('Суп')
         self.assertEqual(download.call_count, 6)
+
+    @patch('services.online_recipes.download')
+    def test_choose_second_recipe(self, download):
+        from bs4 import BeautifulSoup
+        admin = get_user_model().objects.create_superuser('admin', password=None)
+        self.client.force_login(admin)
+        html = ('<h1>Рецепт:Сок {0}</h1><div class="mw-parser-output">'
+                '<h2>Состав</h2><ul><li>100 г {0}</li></ul>'
+                '<h2>Приготовление</h2><p>Отжать {0}.</p></div>')
+        download.side_effect = [
+            html.format('яблоки').encode(),
+            '{"query":{"search":[{"title":"Рецепт:Сок груши"}]}}'.encode(),
+            html.format('груши').encode(),
+        ]
+        url = reverse('menu:online-recipe')
+        page = self.client.post(url, {'title': 'Сок'})
+        forms = BeautifulSoup(page.content, 'html.parser').select('details form')
+        self.assertEqual(len(forms), 2)
+        data = {field['name']: field.get('value', field.text)
+                for field in forms[1].select('input,textarea')}
+        data.update(save=1, servings=1, category='drink')
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        dish = Dish.objects.get(name='Сок груши')
+        self.assertEqual(dish.source_url, recipe_url('Сок груши'))
+        self.assertEqual(dish.instructions, 'Отжать груши.')
+        self.assertFalse(Dish.objects.filter(name='Сок яблоки').exists())
 
     def test_unavailable_source(self):
         with self.assertRaises(RecipeImportError):

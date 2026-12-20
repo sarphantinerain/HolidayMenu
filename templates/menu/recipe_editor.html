@@ -1,0 +1,9 @@
+<section class="mt-3 border-top pt-3">
+    <h3 class="section-title">Проверка перед добавлением</h3>
+    <p>Уточните порции и количества. Используйте названия из каталога и одну строку на продукт, например «500 г Творог» или «1 шт. Яйцо».</p>
+    <form method="post" class="site-form d-grid gap-3">
+        {% csrf_token %}
+        {{ editor.as_div }}
+        <button name="save" value="1" class="btn btn-holiday">Добавить в каталог</button>
+    </form>
+</section>

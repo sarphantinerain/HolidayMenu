@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
-from services.online_recipes import fetch_recipe, recipe_url
+from services.online_recipes import find_recipes, recipe_url
 from services.recipe_import import ImportedRecipe, RecipeImportError, read_ingredient, store_recipe
 from services.menu_selection import group_menu_options, score_dishes
 from services.preference_statistics import (
@@ -299,7 +299,8 @@ def online_recipe(request):
         'menu.add_dish', 'menu.add_ingredient', 'menu.add_dishingredient',
     ])
     search = RecipeSearchForm(request.POST if request.method == 'POST' and not saving else None)
-    recipe = editor = None
+    results = []
+    editor = None
     if saving:
         if not allowed:
             raise PermissionDenied
@@ -323,16 +324,17 @@ def online_recipe(request):
     elif search.is_bound and search.is_valid():
         title = search.cleaned_data['title']
         try:
-            recipe = fetch_recipe(title)
+            recipes = find_recipes(title)
         except RecipeImportError as error:
             search.add_error('title', str(error))
         else:
-            if allowed:
-                editor = RecipeReviewForm(initial={
+            for index, recipe in enumerate(recipes):
+                form = RecipeReviewForm(auto_id=f'recipe_{index}_%s', initial={
                     'source_title': recipe.source_title, 'name': recipe.name,
                     'instructions': recipe.instructions,
                     'ingredients': '\n'.join(recipe.ingredients),
-                })
+                }) if allowed else None
+                results.append((recipe, form))
     return render(request, 'menu/online_recipe.html', {
-        'search': search, 'editor': editor, 'recipe': recipe,
+        'search': search, 'editor': editor, 'results': results,
     })
