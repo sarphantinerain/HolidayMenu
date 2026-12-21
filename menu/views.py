@@ -311,7 +311,7 @@ def online_recipe(request):
                 draft = ImportedRecipe(
                     name=data['name'], instructions=data['instructions'],
                     description='По материалам Викиучебника (CC BY-SA 4.0). Состав адаптирован.',
-                    source_url=recipe_url(data['source_title']), servings=data['servings'],
+                    source_url=recipe_url(data['source_title'], data['variant']), servings=data['servings'],
                     ingredients=[read_ingredient(line) for line in data['ingredients'].splitlines()
                                  if line.strip()],
                 )
@@ -330,7 +330,7 @@ def online_recipe(request):
         else:
             for index, recipe in enumerate(recipes):
                 form = RecipeReviewForm(auto_id=f'recipe_{index}_%s', initial={
-                    'source_title': recipe.source_title, 'name': recipe.name,
+                    'variant': recipe.variant, 'source_title': recipe.source_title, 'name': recipe.name,
                     'instructions': recipe.instructions,
                     'ingredients': '\n'.join(recipe.ingredients),
                 }) if allowed else None

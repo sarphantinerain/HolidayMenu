@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
 
-from services.online_recipes import find_recipes, parse_page, recipe_url
+from services.online_recipes import find_recipes, parse_page, parse_variants, recipe_url
 from services.recipe_import import RecipeImportError
 from .models import Dish, DishIngredient, Ingredient
 
@@ -136,6 +136,34 @@ class HolidayTests(TestCase):
         self.assertEqual(dish.source_url, recipe_url('Сок груши'))
         self.assertEqual(dish.instructions, 'Отжать груши.')
         self.assertFalse(Dish.objects.filter(name='Сок яблоки').exists())
+
+    def test_book_paragraphs_are_separate(self):
+        html = """<h1>Суп</h1><div class="mw-parser-output">
+            <p><b>С грибами.</b> Подготовить грибы и варить в бульоне.</p>
+            <p>Норма продуктов на порцию: грибы 100 г, соль 0,5 г.</p>
+            <p><b>С крупой.</b> Крупу промыть и добавить в кастрюлю.</p>
+            <p>Для приготовления соуса смешать муку со сметаной и влить в кипящий отвар (75 г); добавить 5 г масла.</p>
+            <p>На 200 г крупы (рис, пшено) — 500 мл воды, 10 г масла.</p></div>"""
+        first, second = parse_variants(html.encode(), recipe_url('Суп'))
+        self.assertEqual(first.ingredients, ['грибы 100 г', 'соль 0,5 г'])
+        self.assertIn('соуса', second.instructions)
+        self.assertNotIn('грибы', second.instructions)
+        self.assertEqual(second.ingredients, ['200 г крупы (рис, пшено)', '500 мл воды', '10 г масла'])
+        self.assertNotEqual(recipe_url('Суп', first.variant), recipe_url('Суп', second.variant))
+
+    def test_portions_note_before_list(self):
+        html = """<h1>Пирог</h1><div class="mw-parser-output"><h2>Состав</h2>
+            <p>(на 10 человек)</p><ul><li>Мука</li></ul>
+            <h2>Приготовление</h2><p>Замесить тесто.</p></div>"""
+        self.assertEqual(parse_page(html.encode(), '').ingredients, ['Мука'])
+
+    def test_manual_text_without_navigation(self):
+        html = """<h1>Суп</h1><div class="mw-parser-output">
+            <p>Варить овощи в кастрюле до мягкости, затем добавить специи.</p>
+            <h2>См. также</h2><p>Салаты</p></div>"""
+        draft, = parse_variants(html.encode(), '')
+        self.assertFalse(draft.ingredients)
+        self.assertNotIn('Салаты', draft.instructions)
 
     def test_unavailable_source(self):
         with self.assertRaises(RecipeImportError):

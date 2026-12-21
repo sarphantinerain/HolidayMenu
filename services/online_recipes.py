@@ -24,68 +24,162 @@ class OnlineRecipe:
     instructions: str
     url: str
     source_title: str = ""
+    variant: int = 1
 
 
-def recipe_url(title):
+def recipe_url(title, variant=None):
     slug = title.strip().replace(' ', '_')
     slug = slug[:1].upper() + slug[1:]
-    return 'https://ru.wikibooks.org/wiki/' + quote('Рецепт:' + slug, safe=':')
+    suffix = f'#variant-{variant}' if variant and variant > 1 else ''
+    return 'https://ru.wikibooks.org/wiki/' + quote('Рецепт:' + slug, safe=':') + suffix
 
 
-def parse_page(html, url):
+def split_products(text):
+    """Запятые внутри скобок и десятичных дробей относятся к продукту."""
+    text = re.sub(r'^На\s+(?=\d)(.+?)\s+[—–-]\s+', r'\1, ', text, count=1, flags=re.I)
+    parts = []
+    depth = start = 0
+    for i, char in enumerate(text):
+        if char == '(':
+            depth += 1
+        elif char == ')':
+            depth = max(0, depth - 1)
+        elif not depth and char in ',;':
+            if char == ',' and i and text[i-1].isdigit() and text[i+1:i+2].isdigit():
+                continue
+            parts.append(text[start:i])
+            start = i + 1
+    parts.append(text[start:])
+    return [s.strip(' .') for s in parts if s.strip(' .')]
+
+
+PRODUCTS = re.compile(r'ингредиенты|состав|продукты|норма продуктов(?: на [^:]+)?', re.I)
+METHOD = re.compile(r'(?:способ |процесс |технология )?приготовлени[ея]|как приготовить', re.I)
+AMOUNT = re.compile(r'\d\s*(?:г|гр|кг|мл|л|шт|стакан\w*|ст|ч)\b', re.I)
+
+
+def structured(tags, title, url):
+    name = title
+    ingredients, steps = [], []
+    section = None
+    for tag in tags:
+        text = tag.get_text(' ', strip=True)
+        if not text:
+            continue
+        label, sep, body = text.partition(':')
+        heading = tag.name.startswith('h') or tag.name == 'dt'
+        if heading or (tag.name == 'p' and sep):
+            key = label.strip()
+            if PRODUCTS.fullmatch(key):
+                if ingredients and steps:
+                    yield OnlineRecipe(name, ingredients, '\n\n'.join(steps), url)
+                section, ingredients, steps = 'ingredients', split_products(body), []
+                continue
+            if METHOD.fullmatch(key):
+                section = 'steps' if ingredients else None
+                if section and body.strip():
+                    steps.append(body.strip())
+                continue
+            if heading:
+                if ingredients and steps:
+                    yield OnlineRecipe(name, ingredients, '\n\n'.join(steps), url)
+                name = text.removeprefix('Рецепт:')
+                if title.casefold() not in name.casefold() and tag.name != 'h1':
+                    name = f'{title} — {name}'
+                section, ingredients, steps = None, [], []
+                continue
+        if tag.name in ('ul', 'ol'):
+            items = [li.get_text(' ', strip=True) for li in tag.find_all('li', recursive=False)]
+            if section == 'ingredients' and not ingredients:
+                ingredients = items
+            elif section == 'steps':
+                steps.extend(items)
+        elif section == 'ingredients':
+            if tag.name == 'dd' and not tag.find('dd'):
+                ingredients.append(text)
+            elif tag.name == 'p' and not ingredients and not text.endswith(':') and not text.startswith('('):
+                ingredients = split_products(text)
+        elif section == 'steps' and tag.name == 'p':
+            steps.append(text)
+    if ingredients and steps:
+        yield OnlineRecipe(name, ingredients, '\n\n'.join(steps), url)
+
+
+def prose(tags, title, url):
+    """В старых книгах после описания блюда приводят норму продуктов."""
+    name, steps = title, []
+    for tag in tags:
+        text = tag.get_text(' ', strip=True)
+        if not text:
+            continue
+        if tag.name != 'p' or text.endswith(':'):
+            if PRODUCTS.fullmatch(text.rstrip(':')) or METHOD.fullmatch(text.rstrip(':')):
+                name = ''
+                steps = []
+                continue
+            steps = []
+            name = text if tag.name.startswith('h') else title
+            continue
+        label, sep, body = text.partition(':')
+        if not name:
+            continue
+        explicit = sep and PRODUCTS.fullmatch(label.strip())
+        items = split_products(body.strip() if explicit else text)
+        measured = sum(bool(AMOUNT.search(item)) for item in items)
+        if explicit or (measured >= 2 and measured * 2 >= len(items)
+                        and len(items[0]) <= 65 and AMOUNT.search(items[0])
+                        and not re.search(r'[.!?]\s+[А-ЯЁ]', text)):
+            if steps and items and len(' '.join(steps)) > 25:
+                yield OnlineRecipe(name, items, '\n\n'.join(steps), url)
+            name, steps = title, []
+            continue
+        bold = tag.find(['b', 'strong'])
+        if bold and text.startswith(bold.get_text(strip=True)):
+            name = bold.get_text(strip=True).rstrip('.')
+            steps = []
+        steps.append(text)
+
+
+def parse_variants(html, url):
     soup = BeautifulSoup(html, 'html.parser', from_encoding='utf-8')
     content = soup.select_one('.mw-parser-output')
     heading = soup.find('h1')
-    ingredients, steps = [], []
-    section = None
-    if content and heading:
-        for extra in content.select('sup, .mw-editsection, table, .navbox'):
-            extra.decompose()
-        for tag in content.select('h1,h2,h3,h4,h5,h6,dt,dd,p,ol,ul'):
-            if tag.name == 'dd':
-                if section == 'ingredients' and not tag.find('dd'):
-                    ingredients.append(tag.get_text(' ', strip=True))
+    if not content or not heading:
+        raise NoRecipe('Страница не содержит рецепта.')
+    title = heading.get_text(strip=True).removeprefix('Рецепт:')
+    for extra in content.select('sup, .mw-editsection, table, .navbox, script, style'):
+        extra.decompose()
+    tags = []
+    for tag in content.select('h1,h2,h3,h4,h5,h6,dt,dd,p,ol,ul'):
+        if tag.name.startswith('h') and tag.get_text(strip=True).casefold() in (
+                'см. также', 'примечания', 'ссылки', 'литература', 'источники'):
+            break
+        if not tag.find_parent(['ul', 'ol']):
+            tags.append(tag)
+    recipes = []
+    seen = set()
+    for parser in (structured, prose):
+        for recipe in parser(tags, title, url):
+            key = (recipe.name, tuple(recipe.ingredients))
+            if key in seen or not any(recipe.ingredients):
                 continue
-            text = tag.get_text(' ', strip=True)
-            if tag.name == 'p':
-                label, sep, body = text.partition(':')
-                if sep and label.casefold().strip() in ('ингредиенты', 'состав', 'приготовление'):
-                    if steps:
-                        break
-                    if label.casefold().strip() == 'приготовление':
-                        if ingredients and body.strip():
-                            steps.append(body.strip())
-                            break
-                        section = 'steps' if ingredients else None
-                    else:
-                        section = 'ingredients'
-                    continue
-            if tag.name.startswith('h') or tag.name == 'dt':
-                if steps:
-                    break
-                key = text.casefold().strip(': ')
-                if tag.name == 'h1':
-                    heading = tag
-                    section = None
-                    ingredients = []
-                elif key in ('ингредиенты', 'состав', 'продукты'):
-                    section = 'ingredients'
-                elif key in ('приготовление', 'способ приготовления', 'процесс приготовления'):
-                    section = 'steps' if ingredients else None
-                else:
-                    section = None
-                    ingredients = []
-            elif section == 'ingredients' and tag.name in ('ul', 'ol') and not ingredients:
-                ingredients = [li.get_text(' ', strip=True) for li in tag.find_all('li', recursive=False)]
-            elif section == 'steps' and text and not tag.find_parent(['ul', 'ol']):
-                if tag.name in ('ol', 'ul'):
-                    steps.extend(li.get_text(' ', strip=True) for li in tag.find_all('li', recursive=False))
-                else:
-                    steps.append(text)
-    if not ingredients or not steps:
-        raise NoRecipe('На странице нет состава и приготовления.')
-    return OnlineRecipe(heading.get_text(strip=True).removeprefix('Рецепт:'),
-                        ingredients, '\n\n'.join(steps), url)
+            seen.add(key)
+            recipe.variant = len(recipes) + 1
+            recipes.append(recipe)
+    if not recipes:
+        raw = '\n\n'.join(t.get_text(' ', strip=True) for t in tags if t.name in ('p', 'ol', 'ul'))
+        if len(raw.strip()) < 50:
+            raise NoRecipe('Недостаточно текста для разбора.')
+        recipes.append(OnlineRecipe(title, [], raw[:12000], url))
+    return recipes
+
+
+def parse_page(html, url):
+    for recipe in parse_variants(html, url):
+        if recipe.ingredients:
+            return recipe
+    raise NoRecipe('На странице нет состава и приготовления.')
+
 
 
 class NoRecipe(RecipeImportError):
@@ -148,13 +242,13 @@ def candidates(title, deadline):
 def find_recipes(title):
     deadline = monotonic() + 15
     title = ' '.join(title.split())
-    results = []
+    results, extra, manual = [], [], []
     error = None
     try:
         for name in candidates(title[:1].upper() + title[1:], deadline):
             url = recipe_url(name)
             try:
-                recipe = parse_page(download(url, deadline), url)
+                variants = parse_variants(download(url, deadline), url)
             except NoRecipe:
                 continue
             except RecipeImportError as exc:
@@ -162,13 +256,18 @@ def find_recipes(title):
                 if monotonic() >= deadline:
                     break
                 continue
-            recipe.source_title = name
-            results.append(recipe)
+            for recipe in variants:
+                recipe.source_title = name
+            if variants[0].ingredients:
+                results.append(variants[0])
+                extra.extend(variants[1:])
+            else:
+                manual.append(variants[0])
     except RecipeImportError as exc:
         # Сбой поиска не должен скрывать уже загруженный рецепт.
         error = exc
-    if results:
-        return results
+    if results or manual:
+        return (results + extra + manual)[:12]
     if error:
         raise error
     raise RecipeImportError('Не нашли рецепт с составом и приготовлением. Попробуйте другое название или меньше слов.')
